@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/onboarding_data.dart';
+import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/dots_indicator.dart';
@@ -18,6 +19,9 @@ class SystemActivatedPage extends StatelessWidget {
 
   String get _companionId => data.companionId ?? 'neil';
   String get _userName => data.displayName ?? '';
+  /// Отображаемое имя компаньона (Нил или Нилли) для подписи и текста.
+  String get _companionDisplayName =>
+      _companionId == 'nilli' ? 'Нилли' : 'Нил';
 
   static String _companionAssetPath(String id) {
     switch (id) {
@@ -107,28 +111,51 @@ class SystemActivatedPage extends StatelessWidget {
                     color: Colors.white.withOpacity(0.08),
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$_userName, Сейф активирован. Чтобы начать получать Nil Coins (NC), нам нужна цель. Заключим твой первый смарт-контракт?',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white,
-                        height: 1.4,
+                child: data.role == AppRole.regulator
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Система контроля готова. Установите график вклада активов чемпиона (тренировки, сон, питание, спортивное обучение), чтобы $_companionDisplayName начал аудит дисциплины.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: Colors.white,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '— $_companionDisplayName',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white.withOpacity(0.5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$_userName, Сейф активирован. Чтобы начать получать Nil Coins (NC), нам нужна цель. Заключим твой первый смарт-контракт?',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: Colors.white,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '— $_companionDisplayName',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white.withOpacity(0.5),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '— Нил',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withOpacity(0.5),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
               const Spacer(),
               SizedBox(
@@ -147,36 +174,60 @@ class SystemActivatedPage extends StatelessWidget {
                         .read<UserProvider>()
                         .completeOnboarding(data.toProfile());
                     if (!context.mounted) return;
+                    final openScheduleTab = data.role == AppRole.regulator;
                     Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(
                         builder: (_) => ChangeNotifierProvider<BottomNavProvider>(
-                          create: (_) => BottomNavProvider(),
+                          create: (_) => BottomNavProvider(
+                            initialIndex: openScheduleTab ? 1 : null,
+                          ),
                           child: const MainScreen(),
                         ),
                       ),
                       (_) => false,
                     );
                   },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '🎯',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 22,
+                  child: data.role == AppRole.regulator
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '📅',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Настроить расписание',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.black,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '🎯',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Установить цель',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.black,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Установить цель',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.black,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
               const SizedBox(height: 24),

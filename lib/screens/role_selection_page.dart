@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/onboarding_data.dart';
 import '../models/user_profile.dart';
 import '../widgets/dots_indicator.dart';
+import '../widgets/leesneel_background.dart';
 import 'companion_selection_page.dart';
 
 /// 1/6 — Выбор роли: Атлет (ребёнок) или Регулятор (родитель).
@@ -15,7 +16,11 @@ class RoleSelectionPage extends StatelessWidget {
     final green = theme.colorScheme.primary;
 
     return Scaffold(
-      body: SafeArea(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const LeesneelBackground(),
+          SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
@@ -83,6 +88,8 @@ class RoleSelectionPage extends StatelessWidget {
             ],
           ),
         ),
+          ),
+        ],
       ),
     );
   }

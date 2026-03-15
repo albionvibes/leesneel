@@ -1,10 +1,15 @@
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
 import '../providers/user_provider.dart';
+import '../widgets/glass_card.dart';
+import '../widgets/leesneel_background.dart';
+import 'deposit_cost_sheet.dart';
 import 'new_contract_sheet.dart';
+import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
 
 /// Главный экран приложения — Рынок наград (показывается после онбординга).
@@ -27,96 +32,203 @@ class MainScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Верхняя панель: логотип, Академия, уведомления, роль, баланс
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const LeesneelBackground(),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(25, 0, 25, 25),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      _HeaderChip(
-                        icon: Icons.school_rounded,
-                        label: 'Академия Нила',
-                        onTap: () {},
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.notifications_outlined),
-                        color: Colors.white,
-                        onPressed: () {},
-                      ),
-                      const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        offset: const Offset(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        color: const Color(0xFF0D1016),
-                        onSelected: (value) {
-                          if (value == 'logout') {
-                            context.read<UserProvider>().signOut();
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem<String>(
-                            value: 'logout',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.logout_rounded,
-                                  size: 20,
-                                  color: Colors.white70,
-                                ),
-                                SizedBox(width: 12),
-                                Text('Выйти'),
-                              ],
-                            ),
+                  // Верхняя панель: только не на вкладке Сейф
+                  if (selectedIndex != 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Row(
+                        children: [
+                          _HeaderChip(
+                            icon: Icons.school_rounded,
+                            label: 'Академия Нила',
+                            onTap: () {},
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(Icons.notifications_outlined),
+                            color: Colors.white,
+                            onPressed: () {},
                           ),
                         ],
-                        child: _HeaderChip(
-                          icon: profile.isAthlete
-                              ? Icons.bolt_rounded
-                              : Icons.shield_outlined,
-                          label: profile.roleTitle,
-                          onTap: () {},
-                        ),
                       ),
-                    ],
+                    ),
+                  // Контент выбранной вкладки
+                  Expanded(
+                    child: IndexedStack(
+                      index: selectedIndex,
+                      children: [
+                        SafeTabContent(companionId: profile.companionId),
+                        _buildChartTab(context, theme, green, profile),
+                        _buildPlaceholderTab(theme, 'Стол Аудита'),
+                        _buildMarketTab(context, theme, green, profile),
+                        _buildProfileTab(context, theme, green, profile),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            // Контент выбранной вкладки
-            Expanded(
-              child: IndexedStack(
-                index: selectedIndex,
-                children: [
-                  _buildPlaceholderTab(theme, 'Сейф'),
-                  _buildPlaceholderTab(theme, 'График'),
-                  _buildPlaceholderTab(theme, 'Стол Аудита'),
-                  _buildMarketTab(context, theme, green, profile),
-                  _buildProfileTab(context, theme, green, profile),
-                ],
-              ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: CurvedNavigationBar(
+        index: selectedIndex,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        color: const Color(0xFF0F1642),
+        buttonBackgroundColor: const Color(0xFF1a2749),
+        animationCurve: Curves.easeOutCubic,
+        animationDuration: const Duration(milliseconds: 300),
+        onTap: (index) => nav.currentIndex = index,
+        items: _buildNavBarItems(theme, selectedIndex),
+      ),
+    );
+  }
+
+  static const _navLabels = [
+    'Сейф',
+    'График',
+    'Стол Аудита',
+    'Рынок',
+    'Профиль',
+  ];
+  static const _navIcons = [
+    Icons.grid_view_rounded,
+    Icons.calendar_today_rounded,
+    Icons.menu_book_rounded,
+    Icons.description_outlined,
+    Icons.person_outline_rounded,
+  ];
+
+  List<Widget> _buildNavBarItems(ThemeData theme, int selectedIndex) {
+    const iconSize = 28.0;
+    final inactiveColor = Colors.white.withOpacity(0.5);
+    final activeColor = const Color(0xFF16FF76);
+    final inactiveLabelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: inactiveColor,
+      fontSize: 10,
+    );
+    final activeLabelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: activeColor,
+      fontSize: 10,
+    );
+    return List.generate(5, (index) {
+      final isActive = selectedIndex == index;
+      return Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _navIcons[index],
+              size: iconSize,
+              color: isActive ? activeColor : inactiveColor,
             ),
-            // Нижняя навигация
-            _NeonNavBar(
-              selectedIndex: selectedIndex,
-              onTap: (index) => nav.currentIndex = index,
-              items: const [
-                _NavBarItemData(icon: Icons.grid_view_rounded, label: 'Сейф'),
-                _NavBarItemData(icon: Icons.calendar_today_rounded, label: 'График'),
-                _NavBarItemData(icon: Icons.menu_book_rounded, label: 'Стол Аудита'),
-                _NavBarItemData(icon: Icons.description_outlined, label: 'Рынок'),
-                _NavBarItemData(icon: Icons.person_outline_rounded, label: 'Профиль'),
-              ],
+            const SizedBox(height: 2),
+            Text(
+              _navLabels[index],
+              style: isActive ? activeLabelStyle : inactiveLabelStyle,
             ),
           ],
         ),
+      );
+    });
+  }
+
+  static String _companionAssetPath(String id) {
+    switch (id) {
+      case 'nilli':
+        return 'assets/img/companion_nilli.jpg';
+      case 'neil':
+      default:
+        return 'assets/img/companion_neil.jpg';
+    }
+  }
+
+  Widget _buildChartTab(
+    BuildContext context,
+    ThemeData theme,
+    Color green,
+    UserProfile profile,
+  ) {
+    final companionAsset = _companionAssetPath(profile.companionId);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Календарь вкладов чемпиона',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          GlassCard(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(40),
+                  child: Image.asset(
+                    companionAsset,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Регулятор, сначала установи базовую стоимость вкладов, чтобы я знал, как оценивать дисциплину!',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => showDepositCostSheet(context),
+              icon: Icon(Icons.settings_rounded, size: 20, color: green),
+              label: Text(
+                'Настроить стоимость вкладов',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: green,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: green.withOpacity(0.12),
+                foregroundColor: green,
+                side: BorderSide(color: green.withOpacity(0.5)),
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -277,90 +389,88 @@ class MainScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Material(
-            color: const Color(0xFF0D1016),
+          GlassCard(
             borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: () => showNewContractSheet(context),
+            padding: EdgeInsets.zero,
+            child: Material(
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(18),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.08),
+              child: InkWell(
+                onTap: () => showNewContractSheet(context),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: (isAthlete
+                                  ? const Color(0xFF2563EB)
+                                  : const Color(0xFF16FF76))
+                              .withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          isAthlete ? Icons.handshake_outlined : Icons.add_rounded,
+                          color: isAthlete
+                              ? const Color(0xFF2563EB)
+                              : const Color(0xFF16FF76),
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAthlete
+                                  ? 'Запросить контракт'
+                                  : 'Создать контракт',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isAthlete
+                                  ? 'Запросить новый контракт у Регулятора (родителя)'
+                                  : 'Создать контракт на награду для Атлета (ребёнка)',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white.withOpacity(0.64),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: (isAthlete
-                                ? const Color(0xFF2563EB)
-                                : const Color(0xFF16FF76))
-                            .withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        isAthlete ? Icons.handshake_outlined : Icons.add_rounded,
-                        color: isAthlete
-                            ? const Color(0xFF2563EB)
-                            : const Color(0xFF16FF76),
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isAthlete
-                                ? 'Запросить контракт'
-                                : 'Создать контракт',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            isAthlete
-                                ? 'Запросить новый контракт у Регулятора (родителя)'
-                                : 'Создать контракт на награду для Атлета (ребёнка)',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: Colors.white.withOpacity(0.64),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 32),
-          Center(
-            child: Column(
-              children: [
-                Text(
-                  isAthlete
-                      ? 'Добро пожаловать на Рынок!'
-                      : 'Рынок наград',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
+          const SizedBox(height: 24),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            child: Center(
+              child: Column(
+                children: [
+                  Text(
+                    isAthlete
+                        ? 'Добро пожаловать на Рынок!'
+                        : 'Рынок наград',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text.rich(
+                  const SizedBox(height: 12),
+                  Text.rich(
                     textAlign: TextAlign.center,
                     TextSpan(
                       style: theme.textTheme.bodyMedium?.copyWith(
@@ -398,8 +508,8 @@ class MainScreen extends StatelessWidget {
                             ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -446,180 +556,6 @@ class _HeaderChip extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _NavBarItemData {
-  const _NavBarItemData({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-}
-
-class _NeonNavBar extends StatelessWidget {
-  const _NeonNavBar({
-    required this.selectedIndex,
-    required this.onTap,
-    required this.items,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onTap;
-  final List<_NavBarItemData> items;
-
-  static const _duration = Duration(milliseconds: 220);
-  static const _curve = Curves.easeOutCubic;
-
-  @override
-  Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0D1016),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(items.length, (index) {
-          final item = items[index];
-          final isSelected = selectedIndex == index;
-          return _NeonNavItem(
-            icon: item.icon,
-            label: item.label,
-            isSelected: isSelected,
-            neonColor: green,
-            duration: _duration,
-            curve: _curve,
-            onTap: () => onTap(index),
-          );
-        }),
-      ),
-    );
-  }
-}
-
-class _NeonNavItem extends StatefulWidget {
-  const _NeonNavItem({
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.neonColor,
-    required this.duration,
-    required this.curve,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isSelected;
-  final Color neonColor;
-  final Duration duration;
-  final Curve curve;
-  final VoidCallback onTap;
-
-  @override
-  State<_NeonNavItem> createState() => _NeonNavItemState();
-}
-
-class _NeonNavItemState extends State<_NeonNavItem>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _scaleController;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _scaleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 120),
-    );
-    _scaleAnimation = Tween<double>(begin: 1, end: 0.88).animate(
-      CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _scaleController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final green = widget.neonColor;
-
-    return GestureDetector(
-      onTapDown: (_) => _scaleController.forward(),
-      onTapUp: (_) => _scaleController.reverse(),
-      onTapCancel: () => _scaleController.reverse(),
-      onTap: widget.onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedBuilder(
-        animation: _scaleAnimation,
-        builder: (context, child) {
-          return Transform.scale(
-            scale: _scaleAnimation.value,
-            child: child,
-          );
-        },
-        child: childContent(green),
-      ),
-    );
-  }
-
-  Widget childContent(Color green) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSwitcher(
-            duration: widget.duration,
-            switchInCurve: widget.curve,
-            switchOutCurve: widget.curve,
-            child: Icon(
-              widget.icon,
-              key: ValueKey(widget.isSelected),
-              size: 24,
-              color: widget.isSelected
-                  ? green
-                  : Colors.white.withOpacity(0.45),
-            ),
-          ),
-          const SizedBox(height: 4),
-          AnimatedDefaultTextStyle(
-            duration: widget.duration,
-            curve: widget.curve,
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                  color: widget.isSelected
-                      ? green
-                      : Colors.white.withOpacity(0.45),
-                  fontWeight:
-                      widget.isSelected ? FontWeight.w600 : FontWeight.normal,
-                ),
-            child: Text(widget.label),
-          ),
-          const SizedBox(height: 4),
-          AnimatedContainer(
-            duration: widget.duration,
-            curve: widget.curve,
-            width: widget.isSelected ? 24 : 0,
-            height: 2,
-            decoration: BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.circular(1),
-            ),
-          ),
-        ],
       ),
     );
   }

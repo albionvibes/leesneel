@@ -49,6 +49,9 @@ app.*.map.json
 *.freezed.dart
 .flutter-plugins
 
+# Python venv (used for image conversion)
+.venv/
+
 # Environment and secrets
 .env
 .env.*
