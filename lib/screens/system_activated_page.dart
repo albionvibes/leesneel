@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/onboarding_data.dart';
 import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
+import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/dots_indicator.dart';
 import 'main_screen.dart';
@@ -177,10 +178,17 @@ class SystemActivatedPage extends StatelessWidget {
                     final openScheduleTab = data.role == AppRole.regulator;
                     Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(
-                        builder: (_) => ChangeNotifierProvider<BottomNavProvider>(
-                          create: (_) => BottomNavProvider(
-                            initialIndex: openScheduleTab ? 1 : null,
-                          ),
+                        builder: (_) => MultiProvider(
+                          providers: [
+                            ChangeNotifierProvider<BottomNavProvider>(
+                              create: (_) => BottomNavProvider(
+                                initialIndex: openScheduleTab ? 1 : null,
+                              ),
+                            ),
+                            ChangeNotifierProvider<SafeProvider>(
+                              create: (_) => SafeProvider()..load(),
+                            ),
+                          ],
                           child: const MainScreen(),
                         ),
                       ),

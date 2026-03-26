@@ -2,13 +2,17 @@ import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/deposit_categories.dart';
 import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
+import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
+import '../widgets/chart_schedule_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
 import 'deposit_cost_sheet.dart';
 import 'new_contract_sheet.dart';
+import 'schedule_config_sheet.dart';
 import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
 
@@ -68,7 +72,7 @@ class MainScreen extends StatelessWidget {
                       children: [
                         SafeTabContent(companionId: profile.companionId),
                         _buildChartTab(context, theme, green, profile),
-                        _buildPlaceholderTab(theme, 'Стол Аудита'),
+                        _buildPlaceholderTab(theme, 'Аудит'),
                         _buildMarketTab(context, theme, green, profile),
                         _buildProfileTab(context, theme, green, profile),
                       ],
@@ -96,16 +100,16 @@ class MainScreen extends StatelessWidget {
   static const _navLabels = [
     'Сейф',
     'График',
-    'Стол Аудита',
+    'Аудит',
     'Рынок',
     'Профиль',
   ];
   static const _navIcons = [
-    Icons.grid_view_rounded,
-    Icons.calendar_today_rounded,
-    Icons.menu_book_rounded,
-    Icons.description_outlined,
-    Icons.person_outline_rounded,
+    Icons.savings_outlined,          // Сейф — копилка/накопления
+    Icons.show_chart_outlined,      // График — диаграмма
+    Icons.fact_check_outlined,      // Аудит — проверка
+    Icons.store_outlined,           // Рынок — магазин/торговля
+    Icons.person_outline_rounded,   // Профиль
   ];
 
   List<Widget> _buildNavBarItems(ThemeData theme, int selectedIndex) {
@@ -123,19 +127,26 @@ class MainScreen extends StatelessWidget {
     return List.generate(5, (index) {
       final isActive = selectedIndex == index;
       return Padding(
-        padding: const EdgeInsets.only(top: 18),
+        padding: const EdgeInsets.only(top: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox(height: isActive ? 4 : 0),
             Icon(
               _navIcons[index],
               size: iconSize,
               color: isActive ? activeColor : inactiveColor,
             ),
             const SizedBox(height: 2),
-            Text(
-              _navLabels[index],
-              style: isActive ? activeLabelStyle : inactiveLabelStyle,
+            Padding(
+              padding: EdgeInsets.only(top: isActive ? 6 : 0),
+              child: Text(
+                _navLabels[index],
+                style: isActive ? activeLabelStyle : inactiveLabelStyle,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
             ),
           ],
         ),
@@ -159,7 +170,13 @@ class MainScreen extends StatelessWidget {
     Color green,
     UserProfile profile,
   ) {
+    final safe = context.watch<SafeProvider>();
+    final data = safe.data;
+    final costConfigured = data.hasContributionCostSetup;
+    final scheduleEvents = data.scheduleEvents;
+    final scheduleConfigured = scheduleEvents.isNotEmpty;
     final companionAsset = _companionAssetPath(profile.companionId);
+    final canConfigure = profile.isRegulator;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Column(
@@ -171,63 +188,118 @@ class MainScreen extends StatelessWidget {
               color: Colors.white,
               fontWeight: FontWeight.w700,
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          GlassCard(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(40),
-                  child: Image.asset(
-                    companionAsset,
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
+          if (!costConfigured) ...[
+            GlassCard(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(40),
+                    child: Image.asset(
+                      companionAsset,
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Регулятор, сначала установи базовую стоимость вкладов, чтобы я знал, как оценивать дисциплину!',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white,
-                        height: 1.35,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        canConfigure
+                            ? 'Регулятор, сначала установи базовую стоимость вкладов, чтобы я знал, как оценивать дисциплину!'
+                            : 'График появится, когда регулятор настроит стоимость вкладов и расписание.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: Colors.white,
+                          height: 1.35,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => showDepositCostSheet(context),
-              icon: Icon(Icons.settings_rounded, size: 20, color: green),
-              label: Text(
-                'Настроить стоимость вкладов',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: green,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: green.withOpacity(0.12),
-                foregroundColor: green,
-                side: BorderSide(color: green.withOpacity(0.5)),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                ],
               ),
             ),
-          ),
+            const SizedBox(height: 24),
+            if (canConfigure)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final nav = context.read<BottomNavProvider>();
+                    showDepositCostSheet(
+                      context,
+                      onSaved: () => nav.currentIndex = 1,
+                    );
+                  },
+                  icon: Icon(Icons.settings_rounded, size: 20, color: green),
+                  label: Text(
+                    'Настроить стоимость вкладов',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: green.withOpacity(0.12),
+                    foregroundColor: green,
+                    side: BorderSide(color: green.withOpacity(0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+            if (canConfigure) const SizedBox(height: 12),
+          ],
+          if (costConfigured && canConfigure) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  showScheduleConfigSheet(
+                    context,
+                    safeProvider: safe,
+                    onSaved: () => safe.setScheduleConfigured(true),
+                  );
+                },
+                icon:
+                    Icon(Icons.calendar_month_rounded, size: 20, color: green),
+                label: Text(
+                  scheduleConfigured
+                      ? 'Редактировать график вкладов'
+                      : 'Создать график вкладов',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: green,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: green.withOpacity(0.12),
+                  foregroundColor: green,
+                  side: BorderSide(color: green.withOpacity(0.5)),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (scheduleEvents.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            ChartScheduleView(
+              green: green,
+              events: scheduleEvents,
+              categories: data.depositCategories.isNotEmpty
+                  ? data.depositCategories
+                  : defaultDepositCategories,
+            ),
+          ],
         ],
       ),
     );

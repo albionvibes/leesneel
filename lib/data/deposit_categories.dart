@@ -27,6 +27,22 @@ class DepositSubcategory {
       active: active ?? this.active,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'costMH': costMH,
+        'active': active,
+      };
+
+  static DepositSubcategory fromJson(Map<String, dynamic> json) {
+    return DepositSubcategory(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      costMH: json['costMH'] as int? ?? 0,
+      active: json['active'] as bool? ?? true,
+    );
+  }
 }
 
 /// Категория вкладов (Спорт, Поведение Чемпиона, Спортивный IQ и т.д.).
@@ -54,6 +70,32 @@ class DepositCategory {
       title: title ?? this.title,
       icon: icon ?? this.icon,
       subcategories: subcategories ?? this.subcategories,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'iconCodePoint': icon.codePoint,
+        'iconFontFamily': icon.fontFamily,
+        'subcategories': subcategories.map((s) => s.toJson()).toList(),
+      };
+
+  static DepositCategory fromJson(Map<String, dynamic> json) {
+    final list = json['subcategories'] as List<dynamic>?;
+    return DepositCategory(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      icon: IconData(
+        json['iconCodePoint'] as int? ?? Icons.category_rounded.codePoint,
+        fontFamily: json['iconFontFamily'] as String?,
+      ),
+      subcategories: list != null
+          ? list
+              .map((e) => DepositSubcategory.fromJson(
+                  Map<String, dynamic>.from(e as Map)))
+              .toList()
+          : [],
     );
   }
 }

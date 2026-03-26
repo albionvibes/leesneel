@@ -2,8 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/safe_dashboard_data.dart';
+import '../providers/bottom_nav_provider.dart';
+import '../providers/safe_provider.dart';
 import 'deposit_cost_sheet.dart';
+import 'schedule_config_sheet.dart';
 
 /// Стеклянная карточка с размытием фона (glassmorphism).
 class _GlassCard extends StatelessWidget {
@@ -67,24 +72,36 @@ class SafeTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final safe = context.watch<SafeProvider>();
+    if (safe.loading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(color: Color(0xFF16FF76)),
+        ),
+      );
+    }
+    final data = safe.data;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildHeader(theme),
+          _buildHeader(theme, data),
           const SizedBox(height: 24),
           _buildPartnerBlock(theme),
           const SizedBox(height: 24),
-          _buildTilesGrid(context, theme),
+          _buildTilesGrid(context, theme, data),
           const SizedBox(height: 24),
-          _buildSmartContractCard(theme),
+          _buildSmartContractSection(context, theme, data),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(ThemeData theme) {
+  Widget _buildHeader(ThemeData theme, SafeDashboardData data) {
+    final proClamped = data.proPercent.clamp(0.0, 1.0);
+    final proPercentText = '${(proClamped * 100).round()}%';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -111,7 +128,7 @@ class SafeTabContent extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '320',
+                        '${data.balanceNc}',
                         style: theme.textTheme.headlineMedium?.copyWith(
                           color: SafeTabContent._green,
                           fontWeight: FontWeight.w700,
@@ -137,7 +154,7 @@ class SafeTabContent extends StatelessWidget {
                 ],
               ),
             ),
-            // Серия вкладов (огонёк и 12 дней) — всегда по центру
+            // Серия вкладов (огонёк и N дней) — по центру
             Expanded(
               child: Center(
                 child: Column(
@@ -151,7 +168,7 @@ class SafeTabContent extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '12',
+                      '${data.streakDays}',
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
@@ -178,13 +195,13 @@ class SafeTabContent extends StatelessWidget {
                     height: 56,
                     child: CustomPaint(
                       painter: _CircleProgressPainter(
-                        progress: 0.73,
+                        progress: proClamped,
                         filledColor: const Color(0xFFFFC107),
                         backgroundColor: Colors.white.withOpacity(0.15),
                       ),
                       child: Center(
                         child: Text(
-                          '73%',
+                          proPercentText,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -269,7 +286,8 @@ class SafeTabContent extends StatelessWidget {
     );
   }
 
-  Widget _buildTilesGrid(BuildContext context, ThemeData theme) {
+  Widget _buildTilesGrid(
+      BuildContext context, ThemeData theme, SafeDashboardData data) {
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -283,32 +301,38 @@ class SafeTabContent extends StatelessWidget {
           title: 'Настроить стоимость вкладов',
           subtitle: 'Установите цены',
           borderColor: SafeTabContent._green,
-          badge: 'Нужно',
+          badge: data.hasContributionCostSetup ? null : 'Нужно',
           badgeColor: SafeTabContent._badgeNeeded,
           onTap: () => _openContributionCost(context),
         ),
-        _DashboardTile(
-          icon: Icons.calendar_month_rounded,
-          title: 'Управление графиком',
-          subtitle: 'Составьте план',
-          borderColor: const Color(0xFF2563EB),
-          badge: 'Нужно',
-          badgeColor: SafeTabContent._badgeNeeded,
-          onTap: () {},
-        ),
+        if (data.hasContributionCostSetup)
+          _DashboardTile(
+            icon: Icons.calendar_month_rounded,
+            title: 'Управление графиком',
+            subtitle: 'Составьте план',
+            borderColor: const Color(0xFF2563EB),
+            badge: data.scheduleConfigured ? null : 'Нужно',
+            badgeColor: SafeTabContent._badgeNeeded,
+            onTap: () => _openScheduleConfig(context),
+          ),
         _DashboardTile(
           icon: Icons.description_outlined,
           title: 'Конструктор контрактов',
-          subtitle: '(Нет)',
+          subtitle: data.contractsCount > 0
+              ? '${data.contractsCount}'
+              : '(Нет)',
           borderColor: SafeTabContent._green,
           onTap: () {},
         ),
         _DashboardTile(
           icon: Icons.assignment_outlined,
           title: 'Ожидающие вклады',
-          subtitle: '2 на проверке',
+          subtitle: data.pendingDepositsCount > 0
+              ? '${data.pendingDepositsCount} на проверке'
+              : '(Нет)',
           borderColor: const Color(0xFFEF4444),
-          countBadge: 2,
+          countBadge:
+              data.pendingDepositsCount > 0 ? data.pendingDepositsCount : null,
           onTap: () {},
         ),
       ],
@@ -316,20 +340,131 @@ class SafeTabContent extends StatelessWidget {
   }
 
   void _openContributionCost(BuildContext context) {
-    showDepositCostSheet(context);
+    final nav = context.read<BottomNavProvider>();
+    showDepositCostSheet(
+      context,
+      onSaved: () => nav.currentIndex = 1,
+    );
   }
 
-  Widget _buildSmartContractCard(ThemeData theme) {
-    const current = 320;
-    const target = 500;
-    final progress = current / target;
+  void _openScheduleConfig(BuildContext context) {
+    final safe = context.read<SafeProvider>();
+    showScheduleConfigSheet(
+      context,
+      safeProvider: safe,
+      onSaved: () => safe.setScheduleConfigured(true),
+    );
+  }
 
+  Widget _buildSmartContractSection(
+      BuildContext context, ThemeData theme, SafeDashboardData data) {
     const _cardAccent = Color(0xFF2563EB);
+    if (data.smartContracts.isEmpty) {
+      // Пустое состояние: призыв создать первый смарт-контракт
+      return _GlassCard(
+        padding: const EdgeInsets.all(16),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: _cardAccent.withOpacity(0.2),
+          width: 1,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.description_rounded,
+                    color: Colors.white70,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Смарт-контракты',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Твои цели появятся здесь. Создай свой первый смарт-контракт, чтобы начать копить на мечту!',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.7),
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: _GlassCard(
+                padding: EdgeInsets.zero,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.35),
+                  width: 1,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      context.read<BottomNavProvider>().currentIndex = 3;
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.add_rounded,
+                            size: 20,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Перейти на Рынок',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    // Есть контракты — показываем первый (или список)
+    final contract = data.smartContracts.first;
+    final progress = contract.progress;
+    return _buildSmartContractCard(theme, contract, _cardAccent);
+  }
+
+  Widget _buildSmartContractCard(
+      ThemeData theme, SmartContractGoal contract, Color accent) {
+    final progress = contract.progress;
     return _GlassCard(
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(
-        color: _cardAccent.withOpacity(0.2),
+        color: accent.withOpacity(0.2),
         width: 1,
       ),
       child: Stack(
@@ -342,8 +477,8 @@ class SafeTabContent extends StatelessWidget {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    _cardAccent.withOpacity(0.06),
-                    _cardAccent.withOpacity(0.02),
+                    accent.withOpacity(0.06),
+                    accent.withOpacity(0.02),
                     Colors.transparent,
                   ],
                   stops: const [0.0, 0.5, 1.0],
@@ -356,90 +491,91 @@ class SafeTabContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.sports_soccer_rounded,
-                    color: Colors.white70,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Смарт-контракт',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        'Новые бутсы',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withOpacity(0.6),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      '64%',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: const Color(0xFF2563EB),
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.sports_soccer_rounded,
+                        color: Colors.white70,
+                        size: 22,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.trending_up_rounded,
-                      size: 18,
-                      color: const Color(0xFF2563EB),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Смарт-контракт',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            contract.title,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withOpacity(0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${contract.progressPercent}%',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.trending_up_rounded,
+                          size: 18,
+                          color: accent,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: Colors.white.withOpacity(0.12),
-                valueColor: const AlwaysStoppedAnimation<Color>(SafeTabContent._green),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '$current Монет Нила',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withOpacity(0.6),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 8,
+                    backgroundColor: Colors.white.withOpacity(0.12),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                        SafeTabContent._green),
                   ),
                 ),
-                Text(
-                  '$target Монет Нила',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withOpacity(0.6),
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${contract.currentCoins} Монет Нила',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withOpacity(0.6),
+                      ),
+                    ),
+                    Text(
+                      '${contract.targetCoins} Монет Нила',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withOpacity(0.6),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
               ],
             ),
           ),

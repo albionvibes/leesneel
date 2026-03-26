@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../data/deposit_categories.dart';
+import '../providers/safe_provider.dart';
 
 /// Модальное окно настройки стоимости вкладов (как на скрине).
-/// Стиль и способ открытия совпадают с формой создания контракта.
-void showDepositCostSheet(BuildContext context) {
+/// Данные загружаются из провайдера и сохраняются для родителя и ребёнка.
+/// [onSaved] вызывается после успешного сохранения (контекст шита не видит провайдеры корня, поэтому переключение вкладки передаётся снаружи).
+void showDepositCostSheet(BuildContext context, {VoidCallback? onSaved}) {
+  final safe = context.read<SafeProvider>();
+  final saved = safe.data.depositCategories;
+  final initial = saved.isNotEmpty
+      ? saved.map((c) => _copyCategoryStatic(c)).toList()
+      : defaultDepositCategories.map((c) => _copyCategoryStatic(c)).toList();
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -16,15 +24,42 @@ void showDepositCostSheet(BuildContext context) {
       maxChildSize: 0.95,
       builder: (context, scrollController) => _DepositCostSheet(
         scrollController: scrollController,
+        initialCategories: initial,
+        safeProvider: safe,
+        onSaved: onSaved,
       ),
     ),
   );
 }
 
+DepositCategory _copyCategoryStatic(DepositCategory c) {
+  return DepositCategory(
+    id: c.id,
+    title: c.title,
+    icon: c.icon,
+    subcategories: c.subcategories
+        .map((s) => DepositSubcategory(
+              id: s.id,
+              title: s.title,
+              costMH: s.costMH,
+              active: s.active,
+            ))
+        .toList(),
+  );
+}
+
 class _DepositCostSheet extends StatefulWidget {
-  const _DepositCostSheet({required this.scrollController});
+  const _DepositCostSheet({
+    required this.scrollController,
+    required this.initialCategories,
+    required this.safeProvider,
+    this.onSaved,
+  });
 
   final ScrollController scrollController;
+  final List<DepositCategory> initialCategories;
+  final SafeProvider safeProvider;
+  final VoidCallback? onSaved;
 
   @override
   State<_DepositCostSheet> createState() => _DepositCostSheetState();
@@ -33,13 +68,15 @@ class _DepositCostSheet extends StatefulWidget {
 class _DepositCostSheetState extends State<_DepositCostSheet> {
   static const _surfaceColor = Color(0xFF0D1016);
   static const _green = Color(0xFF16FF76);
+  static final _errorColor = Colors.red.shade400;
 
   late List<DepositCategory> _categories;
+  bool _showValidationErrors = false;
 
   @override
   void initState() {
     super.initState();
-    _categories = defaultDepositCategories.map((c) => _copyCategory(c)).toList();
+    _categories = widget.initialCategories.map((c) => _copyCategory(c)).toList();
   }
 
   DepositCategory _copyCategory(DepositCategory c) {
@@ -60,6 +97,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
 
   void _setSubcategoryCost(int catIndex, int subIndex, int value) {
     setState(() {
+      _showValidationErrors = false;
       final subs = List<DepositSubcategory>.from(_categories[catIndex].subcategories);
       subs[subIndex] = subs[subIndex].copyWith(costMH: value);
       _categories[catIndex] = _categories[catIndex].copyWith(subcategories: subs);
@@ -70,6 +108,65 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
     setState(() {
       final subs = List<DepositSubcategory>.from(_categories[catIndex].subcategories);
       subs[subIndex] = subs[subIndex].copyWith(active: active);
+      _categories[catIndex] = _categories[catIndex].copyWith(subcategories: subs);
+    });
+  }
+
+  void _setSubcategoryTitle(int catIndex, int subIndex, String title) {
+    setState(() {
+      _showValidationErrors = false;
+      final subs = List<DepositSubcategory>.from(_categories[catIndex].subcategories);
+      subs[subIndex] = subs[subIndex].copyWith(title: title);
+      _categories[catIndex] = _categories[catIndex].copyWith(subcategories: subs);
+    });
+  }
+
+  bool _isCustomSubcategory(DepositSubcategory sub) => sub.id.startsWith('custom_');
+
+  /// Возвращает текст ошибки, если есть незаполненные поля; иначе null.
+  String? _validate() {
+    for (final cat in _categories) {
+      for (final sub in cat.subcategories) {
+        if (_isCustomSubcategory(sub) && sub.title.trim().isEmpty) return '';
+        if (sub.costMH <= 0) return '';
+      }
+    }
+    return null;
+  }
+
+  String? _getTitleError(int catIndex, int subIndex) {
+    if (!_showValidationErrors) return null;
+    final sub = _categories[catIndex].subcategories[subIndex];
+    if (!_isCustomSubcategory(sub)) return null;
+    if (sub.title.trim().isNotEmpty) return null;
+    return 'Введите название';
+  }
+
+  String? _getCostError(int catIndex, int subIndex) {
+    if (!_showValidationErrors) return null;
+    final sub = _categories[catIndex].subcategories[subIndex];
+    if (sub.costMH > 0) return null;
+    return 'Укажите стоимость';
+  }
+
+  void _addCustomSubcategory(int catIndex) {
+    setState(() {
+      final cat = _categories[catIndex];
+      final newSub = DepositSubcategory(
+        id: 'custom_${cat.id}_${DateTime.now().millisecondsSinceEpoch}',
+        title: '',
+        costMH: 10,
+        active: true,
+      );
+      final subs = List<DepositSubcategory>.from(cat.subcategories)..add(newSub);
+      _categories[catIndex] = cat.copyWith(subcategories: subs);
+    });
+  }
+
+  void _removeCustomSubcategory(int catIndex, int subIndex) {
+    setState(() {
+      final subs = List<DepositSubcategory>.from(_categories[catIndex].subcategories)
+        ..removeAt(subIndex);
       _categories[catIndex] = _categories[catIndex].copyWith(subcategories: subs);
     });
   }
@@ -156,9 +253,25 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
     );
   }
 
-  void _save() {
-    // TODO: сохранить настройки (провайдер/репозиторий)
-    Navigator.of(context).pop(_categories);
+  void _save() async {
+    if (_validate() != null) {
+      setState(() => _showValidationErrors = true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Заполните отмеченные поля'),
+            backgroundColor: Colors.orange.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    await widget.safeProvider.setDepositCategories(_categories);
+    if (mounted) {
+      Navigator.of(context).pop();
+      widget.onSaved?.call();
+    }
   }
 
   Widget _buildHandle(ThemeData theme) {
@@ -177,7 +290,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
 
   Widget _buildCategoryCard(ThemeData theme, int catIndex, DepositCategory category) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.06),
         borderRadius: BorderRadius.circular(16),
@@ -215,7 +328,37 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
             final sub = entry.value;
             return _buildSubcategoryRow(theme, catIndex, subIndex, sub);
           }),
+          _buildAddCustomRow(theme, catIndex),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAddCustomRow(ThemeData theme, int catIndex) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _addCustomSubcategory(catIndex),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.add_circle_outline, color: _green.withOpacity(0.9), size: 24),
+                const SizedBox(width: 10),
+                Text(
+                  'Своё',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: _green.withOpacity(0.95),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -226,6 +369,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
     int subIndex,
     DepositSubcategory sub,
   ) {
+    final isCustom = _isCustomSubcategory(sub);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
       child: Row(
@@ -247,17 +391,66 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              sub.title,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: Colors.white.withOpacity(0.9),
+            child: isCustom
+                ? TextFormField(
+                    key: ValueKey('title_${catIndex}_$subIndex'),
+                    initialValue: sub.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withOpacity(0.9),
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.06),
+                      errorText: _getTitleError(catIndex, subIndex),
+                      errorStyle: TextStyle(color: _errorColor, fontSize: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: _green, width: 1),
+                      ),
+                      errorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: _errorColor, width: 1),
+                      ),
+                      focusedErrorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: _errorColor, width: 1.5),
+                      ),
+                    ),
+                    onChanged: (value) => _setSubcategoryTitle(catIndex, subIndex, value),
+                  )
+                : Text(
+                    sub.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withOpacity(0.9),
+                    ),
+                  ),
+          ),
+          if (isCustom)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                icon: Icon(Icons.close, size: 20, color: Colors.white.withOpacity(0.5)),
+                onPressed: () => _removeCustomSubcategory(catIndex, subIndex),
+                style: IconButton.styleFrom(
+                  padding: const EdgeInsets.all(4),
+                  minimumSize: const Size(32, 32),
+                ),
               ),
             ),
-          ),
           SizedBox(
             width: 72,
             child: TextFormField(
-              key: ValueKey('${catIndex}_$subIndex'),
+              key: ValueKey('cost_${catIndex}_$subIndex'),
               initialValue: sub.costMH > 0 ? '${sub.costMH}' : '',
               keyboardType: TextInputType.number,
               inputFormatters: [
@@ -270,6 +463,8 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.08),
+                errorText: _getCostError(catIndex, subIndex),
+                errorStyle: TextStyle(color: _errorColor, fontSize: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
@@ -281,6 +476,14 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: _green, width: 1.5),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: _errorColor, width: 1),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: _errorColor, width: 1.5),
                 ),
                 suffixText: 'MH',
                 suffixStyle: TextStyle(
