@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
 import '../providers/safe_provider.dart';
+import '../theme/leesneel_layout.dart';
 
 /// Модальное окно «Настроить график»: выбор дней недели (один или несколько),
 /// настройка (категория, подкатегория, время, награда), сохранение.
@@ -10,6 +11,9 @@ void showScheduleConfigSheet(
   BuildContext context, {
   required SafeProvider safeProvider,
   VoidCallback? onSaved,
+  /// Если задан — форма заполняется из этой записи и при сохранении она заменяется.
+  /// Если `null` — добавляется новая запись, существующие не трогаются.
+  int? editingEventIndex,
 }) {
   showModalBottomSheet<void>(
     context: context,
@@ -23,6 +27,7 @@ void showScheduleConfigSheet(
         scrollController: scrollController,
         safeProvider: safeProvider,
         onSaved: onSaved,
+        editingEventIndex: editingEventIndex,
       ),
     ),
   );
@@ -33,11 +38,13 @@ class _ScheduleConfigSheet extends StatefulWidget {
     required this.scrollController,
     required this.safeProvider,
     this.onSaved,
+    this.editingEventIndex,
   });
 
   final ScrollController scrollController;
   final SafeProvider safeProvider;
   final VoidCallback? onSaved;
+  final int? editingEventIndex;
 
   @override
   State<_ScheduleConfigSheet> createState() => _ScheduleConfigSheetState();
@@ -66,14 +73,15 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   void initState() {
     super.initState();
     _selectedDays = List.filled(7, false)..[0] = true;
+
     final saved = widget.safeProvider.data.scheduleEvents;
-    if (saved.isNotEmpty) {
-      _editingEventIndex = 0;
-      // UI сейчас работает как "одна настройка → один сохранённый блок".
-      final first = saved.first;
+    final editIdx = widget.editingEventIndex;
+    if (editIdx != null && editIdx >= 0 && editIdx < saved.length) {
+      _editingEventIndex = editIdx;
+      final ev = saved[editIdx];
 
       final selected = List.filled(7, false);
-      for (final d in first.dayIndices) {
+      for (final d in ev.dayIndices) {
         if (d >= 0 && d <= 6) selected[d] = true;
       }
       if (selected.every((e) => !e)) {
@@ -81,13 +89,13 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
       }
       _selectedDays = selected;
 
-      _eventTime = TimeOfDay(hour: first.hour, minute: first.minute);
-      _rewardController.text = first.rewardMH.toString();
+      _eventTime = TimeOfDay(hour: ev.hour, minute: ev.minute);
+      _rewardController.text = ev.rewardMH.toString();
 
       final categories = _categories;
       if (categories.isNotEmpty) {
         final catIndex =
-            categories.indexWhere((c) => c.id == first.categoryId);
+            categories.indexWhere((c) => c.id == ev.categoryId);
         if (catIndex != -1) _selectedCategoryIndex = catIndex;
 
         final cat = categories[_selectedCategoryIndex.clamp(
@@ -95,9 +103,11 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
           categories.length - 1,
         )];
         final subIndex = cat.subcategories
-            .indexWhere((s) => s.title == first.subcategoryTitle);
+            .indexWhere((s) => s.title == ev.subcategoryTitle);
         if (subIndex != -1) _selectedSubcategoryIndex = subIndex;
       }
+    } else {
+      _editingEventIndex = null;
     }
   }
 
@@ -236,7 +246,12 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
         children: [
           _buildHandle(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              8,
+              LeesneelLayout.gutter,
+              16,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -259,7 +274,12 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
           Expanded(
             child: ListView(
               controller: widget.scrollController,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.fromLTRB(
+                LeesneelLayout.gutter,
+                0,
+                LeesneelLayout.gutter,
+                16,
+              ),
               children: [
                 // ДНИ НЕДЕЛИ
                 Text(
@@ -283,7 +303,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                           borderRadius: BorderRadius.circular(20),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
+                              horizontal: LeesneelLayout.gutter,
                               vertical: 10,
                             ),
                             child: Text(
@@ -353,7 +373,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                               borderRadius: BorderRadius.circular(12),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
+                                  horizontal: LeesneelLayout.gutter,
                                   vertical: 12,
                                 ),
                                 child: Row(
@@ -412,7 +432,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                                 ),
                               ),
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                                horizontal: LeesneelLayout.gutter,
                                 vertical: 12,
                               ),
                             ),
@@ -428,7 +448,12 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              8,
+              LeesneelLayout.gutter,
+              24,
+            ),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -495,7 +520,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: LeesneelLayout.gutter,
                     vertical: 10,
                   ),
                   child: Text(

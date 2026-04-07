@@ -10,6 +10,7 @@ import '../data/sports_icons.dart';
 import '../models/contract_draft.dart';
 import '../models/user_profile.dart';
 import '../providers/user_provider.dart';
+import '../theme/leesneel_layout.dart';
 
 /// Модальное окно создания контракта (Регулятор) или запроса контракта (Атлет).
 /// Одна форма для двух ролей с разными заголовками и кнопкой.
@@ -91,7 +92,12 @@ class _NewContractSheetState extends State<_NewContractSheet>
         children: [
           _buildHandle(theme),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              8,
+              LeesneelLayout.gutter,
+              16,
+            ),
             child: Row(
               children: [
                 Text(
@@ -113,7 +119,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
           Expanded(
             child: SingleChildScrollView(
               controller: widget.scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: LeesneelLayout.gutter),
               child: FormBuilder(
                 key: _formKey,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -185,7 +191,10 @@ class _NewContractSheetState extends State<_NewContractSheet>
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: LeesneelLayout.gutter,
+              vertical: 14,
+            ),
           ),
           style: const TextStyle(color: Colors.white),
           validator: FormBuilderValidators.compose([
@@ -390,7 +399,10 @@ class _NewContractSheetState extends State<_NewContractSheet>
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: green, width: 1.5),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: LeesneelLayout.gutter,
+              vertical: 14,
+            ),
             suffixIcon: isCostEditable
                 ? null
                 : Icon(

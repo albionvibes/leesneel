@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/onboarding_data.dart';
+import '../widgets/leesneel_content_inset.dart';
 import '../widgets/dots_indicator.dart';
 import 'system_activated_page.dart';
 
@@ -35,10 +36,8 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
     final green = theme.colorScheme.primary;
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
+      body: LeesneelContentInset(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
@@ -143,7 +142,6 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
               const SizedBox(height: 24),
             ],
           ),
-        ),
       ),
     );
   }

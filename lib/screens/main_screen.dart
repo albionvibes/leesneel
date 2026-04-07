@@ -10,6 +10,7 @@ import '../providers/user_provider.dart';
 import '../widgets/chart_schedule_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
+import '../widgets/leesneel_content_inset.dart';
 import 'deposit_cost_sheet.dart';
 import 'new_contract_sheet.dart';
 import 'schedule_config_sheet.dart';
@@ -40,15 +41,14 @@ class MainScreen extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const LeesneelBackground(),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(25, 0, 25, 25),
-              child: Column(
+          LeesneelContentInset(
+            bottom: 25,
+            child: Column(
                 children: [
                   // Верхняя панель: только не на вкладке Сейф
                   if (selectedIndex != 0)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       child: Row(
                         children: [
                           _HeaderChip(
@@ -70,7 +70,10 @@ class MainScreen extends StatelessWidget {
                     child: IndexedStack(
                       index: selectedIndex,
                       children: [
-                        SafeTabContent(companionId: profile.companionId),
+                        SafeTabContent(
+                          companionId: profile.companionId,
+                          isRegulator: profile.isRegulator,
+                        ),
                         _buildChartTab(context, theme, green, profile),
                         _buildPlaceholderTab(theme, 'Аудит'),
                         _buildMarketTab(context, theme, green, profile),
@@ -80,7 +83,6 @@ class MainScreen extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
           ),
         ],
       ),
@@ -92,27 +94,31 @@ class MainScreen extends StatelessWidget {
         animationCurve: Curves.easeOutCubic,
         animationDuration: const Duration(milliseconds: 300),
         onTap: (index) => nav.currentIndex = index,
-        items: _buildNavBarItems(theme, selectedIndex),
+        items: _buildNavBarItems(theme, selectedIndex, profile),
       ),
     );
   }
 
-  static const _navLabels = [
-    'Сейф',
-    'График',
-    'Аудит',
-    'Рынок',
-    'Профиль',
-  ];
   static const _navIcons = [
     Icons.savings_outlined,          // Сейф — копилка/накопления
-    Icons.show_chart_outlined,      // График — диаграмма
+    Icons.show_chart_outlined,      // вкладка 1: у регулятора — график; у атлета — календарь
     Icons.fact_check_outlined,      // Аудит — проверка
     Icons.store_outlined,           // Рынок — магазин/торговля
     Icons.person_outline_rounded,   // Профиль
   ];
 
-  List<Widget> _buildNavBarItems(ThemeData theme, int selectedIndex) {
+  List<Widget> _buildNavBarItems(
+    ThemeData theme,
+    int selectedIndex,
+    UserProfile profile,
+  ) {
+    final navLabels = <String>[
+      'Сейф',
+      profile.isRegulator ? 'График' : 'Календарь',
+      'Аудит',
+      'Рынок',
+      'Профиль',
+    ];
     const iconSize = 28.0;
     final inactiveColor = Colors.white.withOpacity(0.5);
     final activeColor = const Color(0xFF16FF76);
@@ -133,7 +139,11 @@ class MainScreen extends StatelessWidget {
           children: [
             SizedBox(height: isActive ? 4 : 0),
             Icon(
-              _navIcons[index],
+              index == 1
+                  ? (profile.isRegulator
+                      ? Icons.show_chart_outlined
+                      : Icons.calendar_month_rounded)
+                  : _navIcons[index],
               size: iconSize,
               color: isActive ? activeColor : inactiveColor,
             ),
@@ -141,7 +151,7 @@ class MainScreen extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(top: isActive ? 6 : 0),
               child: Text(
-                _navLabels[index],
+                navLabels[index],
                 style: isActive ? activeLabelStyle : inactiveLabelStyle,
                 maxLines: 1,
                 overflow: TextOverflow.fade,
@@ -178,12 +188,14 @@ class MainScreen extends StatelessWidget {
     final companionAsset = _companionAssetPath(profile.companionId);
     final canConfigure = profile.isRegulator;
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Календарь вкладов чемпиона',
+            canConfigure
+                ? 'Календарь вкладов чемпиона'
+                : 'Твоё расписание вкладов',
             style: theme.textTheme.headlineMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -212,7 +224,7 @@ class MainScreen extends StatelessWidget {
                       child: Text(
                         canConfigure
                             ? 'Регулятор, сначала установи базовую стоимость вкладов, чтобы я знал, как оценивать дисциплину!'
-                            : 'График появится, когда регулятор настроит стоимость вкладов и расписание.',
+                            : 'Здесь появится твоё расписание вкладов, когда Регулятор настроит награды и календарь. Заполнять ничего не нужно — только следовать плану.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: Colors.white,
                           height: 1.35,
@@ -298,6 +310,52 @@ class MainScreen extends StatelessWidget {
               categories: data.depositCategories.isNotEmpty
                   ? data.depositCategories
                   : defaultDepositCategories,
+              photoUploadedSlotKeys:
+                  data.scheduleSlotPhotoUploadedKeys.toSet(),
+              showParentDelete: canConfigure,
+              onDeleteSlot: (event, dayIndex) => context
+                  .read<SafeProvider>()
+                  .removeScheduleDayFromEvent(event, dayIndex),
+            ),
+          ] else if (!canConfigure && costConfigured) ...[
+            GlassCard(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(40),
+                    child: Image.asset(
+                      companionAsset,
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => CircleAvatar(
+                        radius: 40,
+                        backgroundColor: green.withOpacity(0.2),
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: green,
+                          size: 40,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Регулятор ещё не составил расписание. Как только сделает — здесь появятся твои вклады по дням.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: Colors.white,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -323,7 +381,7 @@ class MainScreen extends StatelessWidget {
     UserProfile profile,
   ) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -341,7 +399,7 @@ class MainScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
@@ -427,7 +485,7 @@ class MainScreen extends StatelessWidget {
   ) {
     final isAthlete = profile.isAthlete;
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -472,7 +530,7 @@ class MainScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
                   child: Row(
                     children: [
                       Container(
@@ -527,7 +585,7 @@ class MainScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             child: Center(
               child: Column(
                 children: [

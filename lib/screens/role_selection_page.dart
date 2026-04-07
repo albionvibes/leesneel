@@ -4,6 +4,7 @@ import '../models/onboarding_data.dart';
 import '../models/user_profile.dart';
 import '../widgets/dots_indicator.dart';
 import '../widgets/leesneel_background.dart';
+import '../widgets/leesneel_content_inset.dart';
 import 'companion_selection_page.dart';
 
 /// 1/6 — Выбор роли: Атлет (ребёнок) или Регулятор (родитель).
@@ -20,10 +21,8 @@ class RoleSelectionPage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const LeesneelBackground(),
-          SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
+          LeesneelContentInset(
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 32),
@@ -87,7 +86,6 @@ class RoleSelectionPage extends StatelessWidget {
               const Spacer(),
             ],
           ),
-        ),
           ),
         ],
       ),
@@ -137,7 +135,7 @@ class _RoleCardState extends State<_RoleCard> {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
           decoration: BoxDecoration(
             color: const Color(0xFF0D1016),
             borderRadius: BorderRadius.circular(18),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/leesneel_layout.dart';
+
 /// Страница настройки стоимости вкладов (открывается с плитки на дашборде родителя).
 class ContributionCostPage extends StatelessWidget {
   const ContributionCostPage({super.key});
@@ -26,7 +28,10 @@ class ContributionCostPage extends StatelessWidget {
       ),
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(
+            horizontal: LeesneelLayout.gutter,
+            vertical: 24,
+          ),
           child: Text(
             'Здесь можно установить цены за вклады. Экран в разработке.',
             style: theme.textTheme.bodyLarge?.copyWith(

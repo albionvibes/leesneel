@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/onboarding_data.dart';
+import '../widgets/leesneel_content_inset.dart';
 import '../models/user_profile.dart';
 import '../widgets/dots_indicator.dart';
 import 'parent_key_page.dart';
@@ -32,10 +33,8 @@ class AccountLinkingPage extends StatelessWidget {
         _isRegulator ? 'Создам новый для ребёнка' : 'Создам новый для родителя';
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
+      body: LeesneelContentInset(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
@@ -111,7 +110,6 @@ class AccountLinkingPage extends StatelessWidget {
               const Spacer(),
             ],
           ),
-        ),
       ),
     );
   }
@@ -157,7 +155,7 @@ class _KeyOptionCardState extends State<_KeyOptionCard> {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
           decoration: BoxDecoration(
             color: const Color(0xFF0D1016),
             borderRadius: BorderRadius.circular(18),

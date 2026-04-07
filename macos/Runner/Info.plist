@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Приложение нуждается в доступе к фото, чтобы прикрепить подтверждение выполнения вклада.</string>
 </dict>
 </plist>

@@ -4,9 +4,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
 import '../providers/bottom_nav_provider.dart';
 import '../providers/safe_provider.dart';
+import '../theme/leesneel_layout.dart';
+import 'athlete_sport_events_page.dart';
 import 'deposit_cost_sheet.dart';
 import 'schedule_config_sheet.dart';
 
@@ -51,9 +54,14 @@ class _GlassCard extends StatelessWidget {
 /// Контент вкладки «Сейф»: текущий уровень вкладов чемпиона (дашборд родителя).
 /// Хедер с «Академия Нила» отображается в [MainScreen].
 class SafeTabContent extends StatelessWidget {
-  const SafeTabContent({super.key, required this.companionId});
+  const SafeTabContent({
+    super.key,
+    required this.companionId,
+    required this.isRegulator,
+  });
 
   final String companionId;
+  final bool isRegulator;
 
   static const _green = Color(0xFF16FF76);
   static const _surface = Color(0xFF0D1016);
@@ -76,14 +84,14 @@ class SafeTabContent extends StatelessWidget {
     if (safe.loading) {
       return const Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: EdgeInsets.symmetric(vertical: 24),
           child: CircularProgressIndicator(color: Color(0xFF16FF76)),
         ),
       );
     }
     final data = safe.data;
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -91,8 +99,14 @@ class SafeTabContent extends StatelessWidget {
           const SizedBox(height: 24),
           _buildPartnerBlock(theme),
           const SizedBox(height: 24),
-          _buildTilesGrid(context, theme, data),
-          const SizedBox(height: 24),
+          if (!isRegulator) ...[
+            _buildChampionDepositButtons(context, theme, data),
+            const SizedBox(height: 16),
+          ],
+          if (isRegulator) ...[
+            _buildTilesGrid(context, theme, data),
+            const SizedBox(height: 24),
+          ],
           _buildSmartContractSection(context, theme, data),
         ],
       ),
@@ -288,6 +302,7 @@ class SafeTabContent extends StatelessWidget {
 
   Widget _buildTilesGrid(
       BuildContext context, ThemeData theme, SafeDashboardData data) {
+    final showRegulatorSetupTiles = isRegulator;
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -296,16 +311,17 @@ class SafeTabContent extends StatelessWidget {
       crossAxisSpacing: 8,
       childAspectRatio: 1.45,
       children: [
-        _DashboardTile(
-          icon: Icons.settings_rounded,
-          title: 'Настроить стоимость вкладов',
-          subtitle: 'Установите цены',
-          borderColor: SafeTabContent._green,
-          badge: data.hasContributionCostSetup ? null : 'Нужно',
-          badgeColor: SafeTabContent._badgeNeeded,
-          onTap: () => _openContributionCost(context),
-        ),
-        if (data.hasContributionCostSetup)
+        if (showRegulatorSetupTiles)
+          _DashboardTile(
+            icon: Icons.settings_rounded,
+            title: 'Настроить стоимость вкладов',
+            subtitle: 'Установите цены',
+            borderColor: SafeTabContent._green,
+            badge: data.hasContributionCostSetup ? null : 'Нужно',
+            badgeColor: SafeTabContent._badgeNeeded,
+            onTap: () => _openContributionCost(context),
+          ),
+        if (showRegulatorSetupTiles && data.hasContributionCostSetup)
           _DashboardTile(
             icon: Icons.calendar_month_rounded,
             title: 'Управление графиком',
@@ -336,6 +352,149 @@ class SafeTabContent extends StatelessWidget {
           onTap: () {},
         ),
       ],
+    );
+  }
+
+  Widget _buildChampionDepositButtons(
+    BuildContext context,
+    ThemeData theme,
+    SafeDashboardData data,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: _DepositTypeButton(
+            icon: Icons.bolt_rounded,
+            label: 'Вклад: Спорт',
+            accentColor: const Color(0xFF16FF76),
+            onTap: () => _onChampionSportTap(context, data, companionId),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _DepositTypeButton(
+            icon: Icons.nightlight_round,
+            label: 'Вклад: Поведение Чемпиона',
+            accentColor: const Color(0xFF4F74FF),
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Логика для этой кнопки будет добавлена позже.'),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _onChampionSportTap(
+    BuildContext context,
+    SafeDashboardData data,
+    String companionId,
+  ) {
+    final sportCategory = data.depositCategories.cast<DepositCategory?>().firstWhere(
+          (cat) => cat?.id == 'sport',
+          orElse: () => null,
+        );
+    final sportUnlocked = sportCategory != null &&
+        sportCategory.subcategories.any((sub) => sub.active);
+    if (!sportUnlocked) {
+      _showSportLockedDialog(context);
+      return;
+    }
+    // SafeProvider висит только над MainScreen; новый route навигатора — снаружи этого
+    // поддерева, поэтому передаём тот же экземпляр через .value.
+    final safe = context.read<SafeProvider>();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeNotifierProvider<SafeProvider>.value(
+          value: safe,
+          child: AthleteSportEventsPage(companionId: companionId),
+        ),
+      ),
+    );
+  }
+
+  void _showSportLockedDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: const Color(0xFF0B1020),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              24,
+              LeesneelLayout.gutter,
+              18,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF241E18),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFB38649).withOpacity(0.35)),
+                  ),
+                  child: const Icon(
+                    Icons.lock_outline_rounded,
+                    color: Color(0xFFB38649),
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Вклад: Спорт',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Этот тип вкладов пока заблокирован. Обратись к Регулятору (родителю), чтобы он включил эту категорию в настройках стоимости вкладов.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: Colors.white.withOpacity(0.72),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(color: Colors.white.withOpacity(0.22)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      'Понятно',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -422,7 +581,7 @@ class SafeTabContent extends StatelessWidget {
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
@@ -790,6 +949,74 @@ class _DashboardTile extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DepositTypeButton extends StatelessWidget {
+  const _DepositTypeButton({
+    required this.icon,
+    required this.label,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _GlassCard(
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: accentColor.withOpacity(0.28),
+        width: 1,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  accentColor.withOpacity(0.14),
+                  accentColor.withOpacity(0.05),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.65, 1.0],
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: accentColor, size: 20),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: accentColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

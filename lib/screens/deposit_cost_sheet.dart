@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/deposit_categories.dart';
 import '../providers/safe_provider.dart';
+import '../theme/leesneel_layout.dart';
 
 /// Модальное окно настройки стоимости вкладов (как на скрине).
 /// Данные загружаются из провайдера и сохраняются для родителя и ребёнка.
@@ -186,7 +187,12 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
         children: [
           _buildHandle(theme),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              8,
+              LeesneelLayout.gutter,
+              12,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -222,7 +228,12 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
           Expanded(
             child: ListView(
               controller: widget.scrollController,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.fromLTRB(
+                LeesneelLayout.gutter,
+                0,
+                LeesneelLayout.gutter,
+                16,
+              ),
               children: _categories.asMap().entries.map((entry) {
                 final i = entry.key;
                 final cat = entry.value;
@@ -231,7 +242,12 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              8,
+              LeesneelLayout.gutter,
+              24,
+            ),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -300,7 +316,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
             child: Row(
               children: [
                 Container(
@@ -336,7 +352,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
 
   Widget _buildAddCustomRow(ThemeData theme, int catIndex) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -371,7 +387,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
   ) {
     final isCustom = _isCustomSubcategory(sub);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Row(
         children: [
           Material(

@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Приложение нуждается в доступе к фото, чтобы прикрепить подтверждение выполнения вклада.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Приложение может использовать камеру, если вы решите снять фото для подтверждения вклада.</string>
 </dict>
 </plist>

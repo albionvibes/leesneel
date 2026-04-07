@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/onboarding_data.dart';
+import '../widgets/leesneel_content_inset.dart';
 import '../models/user_profile.dart';
 import '../widgets/dots_indicator.dart';
 import 'sport_selection_page.dart';
@@ -50,10 +51,8 @@ class _ParentKeyPageState extends State<ParentKeyPage> {
     final green = theme.colorScheme.primary;
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
+      body: LeesneelContentInset(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
@@ -129,10 +128,7 @@ class _ParentKeyPageState extends State<ParentKeyPage> {
                         ),
                         filled: true,
                         fillColor: const Color(0xFF0D1016),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 16,
-                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide(
@@ -234,7 +230,6 @@ class _ParentKeyPageState extends State<ParentKeyPage> {
               const SizedBox(height: 24),
             ],
           ),
-        ),
       ),
     );
   }

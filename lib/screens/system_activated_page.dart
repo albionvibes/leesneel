@@ -7,6 +7,7 @@ import '../providers/bottom_nav_provider.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/dots_indicator.dart';
+import '../widgets/leesneel_content_inset.dart';
 import 'main_screen.dart';
 
 /// 6/6 — Система активирована: приветствие и переход в приложение.
@@ -41,10 +42,8 @@ class SystemActivatedPage extends StatelessWidget {
     final companionAsset = _companionAssetPath(_companionId);
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
+      body: LeesneelContentInset(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 16),
@@ -104,7 +103,7 @@ class SystemActivatedPage extends StatelessWidget {
               const SizedBox(height: 20),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                 decoration: BoxDecoration(
                   color: const Color(0xFF0D1016),
                   borderRadius: BorderRadius.circular(18),
@@ -241,7 +240,6 @@ class SystemActivatedPage extends StatelessWidget {
               const SizedBox(height: 24),
             ],
           ),
-        ),
       ),
     );
   }

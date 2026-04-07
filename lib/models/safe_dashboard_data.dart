@@ -46,6 +46,11 @@ class SafeScheduleEvent {
     );
   }
 
+  /// Стабильный ключ слота «событие + день недели» (статус фото для регулятора).
+  String scheduleSlotKey(int dayIndex) {
+    return '$categoryId\x1f$subcategoryTitle\x1f$hour\x1f$minute\x1f$rewardMH\x1f$dayIndex';
+  }
+
   /// Одинаковые часы:минуты и пересечение по дню недели.
   bool sharesTimeSlotWith(SafeScheduleEvent other) {
     if (hour != other.hour || minute != other.minute) return false;
@@ -80,6 +85,7 @@ class SafeDashboardData {
     this.smartContracts = const [],
     this.depositCategories = const [],
     this.scheduleEvents = const [],
+    this.scheduleSlotPhotoUploadedKeys = const [],
   });
 
   /// Баланс в Монетах Нила (NC).
@@ -116,6 +122,9 @@ class SafeDashboardData {
   /// Сохранённый график вкладов (события расписания).
   final List<SafeScheduleEvent> scheduleEvents;
 
+  /// Ключи слотов [SafeScheduleEvent.scheduleSlotKey], по которым атлет отправил фото на проверку.
+  final List<String> scheduleSlotPhotoUploadedKeys;
+
   SafeDashboardData copyWith({
     int? balanceNc,
     int? streakDays,
@@ -127,6 +136,7 @@ class SafeDashboardData {
     List<SmartContractGoal>? smartContracts,
     List<DepositCategory>? depositCategories,
     List<SafeScheduleEvent>? scheduleEvents,
+    List<String>? scheduleSlotPhotoUploadedKeys,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -140,6 +150,8 @@ class SafeDashboardData {
       smartContracts: smartContracts ?? this.smartContracts,
       depositCategories: depositCategories ?? this.depositCategories,
       scheduleEvents: scheduleEvents ?? this.scheduleEvents,
+      scheduleSlotPhotoUploadedKeys:
+          scheduleSlotPhotoUploadedKeys ?? this.scheduleSlotPhotoUploadedKeys,
     );
   }
 
@@ -156,12 +168,14 @@ class SafeDashboardData {
         'depositCategories':
             depositCategories.map((e) => e.toJson()).toList(),
         'scheduleEvents': scheduleEvents.map((e) => e.toJson()).toList(),
+        'scheduleSlotPhotoUploadedKeys': scheduleSlotPhotoUploadedKeys,
       };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
     final list = json['smartContracts'] as List<dynamic>?;
     final catList = json['depositCategories'] as List<dynamic>?;
     final scheduleList = json['scheduleEvents'] as List<dynamic>?;
+    final photoKeys = json['scheduleSlotPhotoUploadedKeys'] as List<dynamic>?;
     return SafeDashboardData(
       balanceNc: json['balanceNc'] as int? ?? 0,
       streakDays: json['streakDays'] as int? ?? 0,
@@ -188,6 +202,9 @@ class SafeDashboardData {
               .map((e) => SafeScheduleEvent.fromJson(
                   Map<String, dynamic>.from(e as Map)))
               .toList()
+          : [],
+      scheduleSlotPhotoUploadedKeys: photoKeys != null
+          ? photoKeys.map((e) => e.toString()).toList()
           : [],
     );
   }

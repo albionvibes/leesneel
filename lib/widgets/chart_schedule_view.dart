@@ -11,11 +11,24 @@ class ChartScheduleView extends StatefulWidget {
     required this.green,
     required this.events,
     required this.categories,
+    this.photoUploadedSlotKeys = const {},
+    this.showParentDelete = false,
+    this.onDeleteSlot,
   });
 
   final Color green;
   final List<SafeScheduleEvent> events;
   final List<DepositCategory> categories;
+
+  /// Слоты, по которым атлет уже приложил фото ([SafeScheduleEvent.scheduleSlotKey]).
+  final Set<String> photoUploadedSlotKeys;
+
+  /// Родитель (регулятор): показать крестик удаления у каждой строки.
+  final bool showParentDelete;
+
+  /// Удалить слот: [dayIndex] — день строки (0=Пн … 6=Вс).
+  final Future<void> Function(SafeScheduleEvent event, int dayIndex)?
+      onDeleteSlot;
 
   @override
   State<ChartScheduleView> createState() => _ChartScheduleViewState();
@@ -80,6 +93,43 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
 
   String _formatTime(int hour, int minute) {
     return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  }
+
+  ({String label, Color color}) _slotStatusStyle(
+    Color green,
+    SafeScheduleEvent event,
+    int dayIndex,
+  ) {
+    final uploaded =
+        widget.photoUploadedSlotKeys.contains(event.scheduleSlotKey(dayIndex));
+    if (uploaded) {
+      return (
+        label: 'Фото загружено',
+        color: green.withOpacity(0.88),
+      );
+    }
+    return (
+      label: 'Ожидание',
+      color: Colors.white.withOpacity(0.5),
+    );
+  }
+
+  Widget _parentDeleteTrailing(SafeScheduleEvent event, int dayIndex) {
+    if (!widget.showParentDelete || widget.onDeleteSlot == null) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      icon: Icon(
+        Icons.close_rounded,
+        size: 18,
+        color: Colors.white.withOpacity(0.5),
+      ),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      visualDensity: VisualDensity.compact,
+      tooltip: 'Удалить',
+      onPressed: () => widget.onDeleteSlot!(event, dayIndex),
+    );
   }
 
   @override
@@ -169,7 +219,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
         const SizedBox(height: 8),
         GlassCard(
           borderRadius: BorderRadius.circular(14),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -198,6 +248,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                       ]
                     : allRows.map((row) {
                         final e = row.event;
+                        final st = _slotStatusStyle(green, e, row.dayIndex);
                         final icon = _iconsByCategoryId[e.categoryId] ?? Icons.category_rounded;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 6),
@@ -252,14 +303,16 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                     ),
                                   ),
                                   Text(
-                                    'Ожидание',
+                                    st.label,
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: Colors.white.withOpacity(0.5),
+                                      color: st.color,
                                       fontSize: 10,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
                               ),
+                              _parentDeleteTrailing(e, row.dayIndex),
                             ],
                           ),
                         );
@@ -273,6 +326,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                 )
               else
                 ...events.map((e) {
+                  final st = _slotStatusStyle(green, e, dayIndex);
                   final icon = _iconsByCategoryId[e.categoryId] ?? Icons.category_rounded;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -327,14 +381,16 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                               ),
                             ),
                             Text(
-                              'Ожидание',
+                              st.label,
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: Colors.white.withOpacity(0.5),
+                                color: st.color,
                                 fontSize: 10,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
+                        _parentDeleteTrailing(e, dayIndex),
                       ],
                     ),
                   );
