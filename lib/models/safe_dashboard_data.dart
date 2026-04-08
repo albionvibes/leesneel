@@ -20,21 +20,21 @@ class SafeScheduleEvent {
   final int rewardMH;
 
   Map<String, dynamic> toJson() => {
-        'dayIndices': dayIndices,
-        'categoryId': categoryId,
-        'subcategoryTitle': subcategoryTitle,
-        'hour': hour,
-        'minute': minute,
-        'rewardMH': rewardMH,
-      };
+    'dayIndices': dayIndices,
+    'categoryId': categoryId,
+    'subcategoryTitle': subcategoryTitle,
+    'hour': hour,
+    'minute': minute,
+    'rewardMH': rewardMH,
+  };
 
   static SafeScheduleEvent fromJson(Map<String, dynamic> json) {
     final rawDays = json['dayIndices'] as List<dynamic>?;
     final days = rawDays != null
         ? rawDays
-            .map((e) => (e as num).toInt())
-            .where((d) => d >= 0 && d <= 6)
-            .toList()
+              .map((e) => (e as num).toInt())
+              .where((d) => d >= 0 && d <= 6)
+              .toList()
         : <int>[];
     return SafeScheduleEvent(
       dayIndices: days,
@@ -78,6 +78,8 @@ class SafeDashboardData {
     this.balanceNc = 0,
     this.streakDays = 0,
     this.proPercent = 0.0,
+    this.lastApprovedContributionDateIso,
+    this.lastTwoDayMissPenaltyAnchorDateIso,
     this.contributionCostConfigured = false,
     this.scheduleConfigured = false,
     this.contractsCount = 0,
@@ -96,6 +98,12 @@ class SafeDashboardData {
 
   /// Прогресс PRO (0.0..1.0), отображается как процент.
   final double proPercent;
+
+  /// Локальная дата (yyyy-mm-dd), когда был последний одобренный вклад.
+  final String? lastApprovedContributionDateIso;
+
+  /// Локальная дата последнего одобренного вклада, за которую уже применен штраф -1% за 2 пропуска.
+  final String? lastTwoDayMissPenaltyAnchorDateIso;
 
   /// Настроена ли стоимость вкладов (убрать бейдж «Нужно»).
   final bool contributionCostConfigured;
@@ -129,6 +137,8 @@ class SafeDashboardData {
     int? balanceNc,
     int? streakDays,
     double? proPercent,
+    String? lastApprovedContributionDateIso,
+    String? lastTwoDayMissPenaltyAnchorDateIso,
     bool? contributionCostConfigured,
     bool? scheduleConfigured,
     int? contractsCount,
@@ -142,6 +152,12 @@ class SafeDashboardData {
       balanceNc: balanceNc ?? this.balanceNc,
       streakDays: streakDays ?? this.streakDays,
       proPercent: proPercent ?? this.proPercent,
+      lastApprovedContributionDateIso:
+          lastApprovedContributionDateIso ??
+          this.lastApprovedContributionDateIso,
+      lastTwoDayMissPenaltyAnchorDateIso:
+          lastTwoDayMissPenaltyAnchorDateIso ??
+          this.lastTwoDayMissPenaltyAnchorDateIso,
       contributionCostConfigured:
           contributionCostConfigured ?? this.contributionCostConfigured,
       scheduleConfigured: scheduleConfigured ?? this.scheduleConfigured,
@@ -156,20 +172,20 @@ class SafeDashboardData {
   }
 
   Map<String, dynamic> toJson() => {
-        'balanceNc': balanceNc,
-        'streakDays': streakDays,
-        'proPercent': proPercent,
-        'contributionCostConfigured': contributionCostConfigured,
-        'scheduleConfigured': scheduleConfigured,
-        'contractsCount': contractsCount,
-        'pendingDepositsCount': pendingDepositsCount,
-        'smartContracts':
-            smartContracts.map((e) => e.toJson()).toList(),
-        'depositCategories':
-            depositCategories.map((e) => e.toJson()).toList(),
-        'scheduleEvents': scheduleEvents.map((e) => e.toJson()).toList(),
-        'scheduleSlotPhotoUploadedKeys': scheduleSlotPhotoUploadedKeys,
-      };
+    'balanceNc': balanceNc,
+    'streakDays': streakDays,
+    'proPercent': proPercent,
+    'lastApprovedContributionDateIso': lastApprovedContributionDateIso,
+    'lastTwoDayMissPenaltyAnchorDateIso': lastTwoDayMissPenaltyAnchorDateIso,
+    'contributionCostConfigured': contributionCostConfigured,
+    'scheduleConfigured': scheduleConfigured,
+    'contractsCount': contractsCount,
+    'pendingDepositsCount': pendingDepositsCount,
+    'smartContracts': smartContracts.map((e) => e.toJson()).toList(),
+    'depositCategories': depositCategories.map((e) => e.toJson()).toList(),
+    'scheduleEvents': scheduleEvents.map((e) => e.toJson()).toList(),
+    'scheduleSlotPhotoUploadedKeys': scheduleSlotPhotoUploadedKeys,
+  };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
     final list = json['smartContracts'] as List<dynamic>?;
@@ -180,6 +196,10 @@ class SafeDashboardData {
       balanceNc: json['balanceNc'] as int? ?? 0,
       streakDays: json['streakDays'] as int? ?? 0,
       proPercent: (json['proPercent'] as num?)?.toDouble() ?? 0.0,
+      lastApprovedContributionDateIso:
+          json['lastApprovedContributionDateIso'] as String?,
+      lastTwoDayMissPenaltyAnchorDateIso:
+          json['lastTwoDayMissPenaltyAnchorDateIso'] as String?,
       contributionCostConfigured:
           json['contributionCostConfigured'] as bool? ?? false,
       scheduleConfigured: json['scheduleConfigured'] as bool? ?? false,
@@ -187,21 +207,30 @@ class SafeDashboardData {
       pendingDepositsCount: json['pendingDepositsCount'] as int? ?? 0,
       smartContracts: list != null
           ? list
-              .map((e) =>
-                  SmartContractGoal.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList()
+                .map(
+                  (e) => SmartContractGoal.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
           : [],
       depositCategories: catList != null
           ? catList
-              .map((e) => DepositCategory.fromJson(
-                  Map<String, dynamic>.from(e as Map)))
-              .toList()
+                .map(
+                  (e) => DepositCategory.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
           : [],
       scheduleEvents: scheduleList != null
           ? scheduleList
-              .map((e) => SafeScheduleEvent.fromJson(
-                  Map<String, dynamic>.from(e as Map)))
-              .toList()
+                .map(
+                  (e) => SafeScheduleEvent.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
           : [],
       scheduleSlotPhotoUploadedKeys: photoKeys != null
           ? photoKeys.map((e) => e.toString()).toList()
@@ -222,6 +251,7 @@ class SmartContractGoal {
   final String title;
   final int currentCoins;
   final int targetCoins;
+
   /// Имя иконки (например 'sports_soccer_rounded') для сериализации.
   final String? iconDataName;
 
@@ -230,11 +260,11 @@ class SmartContractGoal {
   int get progressPercent => (progress * 100).round();
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'currentCoins': currentCoins,
-        'targetCoins': targetCoins,
-        'iconDataName': iconDataName,
-      };
+    'title': title,
+    'currentCoins': currentCoins,
+    'targetCoins': targetCoins,
+    'iconDataName': iconDataName,
+  };
 
   static SmartContractGoal fromJson(Map<String, dynamic> json) {
     return SmartContractGoal(

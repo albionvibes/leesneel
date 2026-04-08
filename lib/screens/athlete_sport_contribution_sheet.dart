@@ -26,9 +26,11 @@ void showContributionSuccessCelebration(
   required String companionAssetPath,
 }) {
   final barrierLabel =
-      Localizations.of<MaterialLocalizations>(context, MaterialLocalizations)
-              ?.modalBarrierDismissLabel ??
-          'Закрыть';
+      Localizations.of<MaterialLocalizations>(
+        context,
+        MaterialLocalizations,
+      )?.modalBarrierDismissLabel ??
+      'Закрыть';
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -67,10 +69,7 @@ class _ConfettiPiece {
 }
 
 class _ConfettiBurstPainter extends CustomPainter {
-  _ConfettiBurstPainter({
-    required this.t,
-    required this.particles,
-  });
+  _ConfettiBurstPainter({required this.t, required this.particles});
 
   final double t;
   final List<_ConfettiPiece> particles;
@@ -124,7 +123,8 @@ class _ContributionSuccessOverlay extends StatefulWidget {
       _ContributionSuccessOverlayState();
 }
 
-class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay>
+class _ContributionSuccessOverlayState
+    extends State<_ContributionSuccessOverlay>
     with TickerProviderStateMixin {
   late AnimationController _confettiController;
   late AnimationController _doneButtonController;
@@ -147,13 +147,13 @@ class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay
       parent: _doneButtonController,
       curve: Curves.easeOutCubic,
     );
-    _doneSlide = Tween<Offset>(
-      begin: const Offset(0, 0.12),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _doneButtonController,
-      curve: Curves.easeOutCubic,
-    ));
+    _doneSlide = Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _doneButtonController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
     final rnd = math.Random();
     const colors = [
       Color(0xFF00E5FF),
@@ -168,7 +168,9 @@ class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay
         angle: angle,
         speed: 0.35 + rnd.nextDouble() * 0.85,
         spread: rnd.nextDouble(),
-        color: colors[i % colors.length].withOpacity(0.85 + rnd.nextDouble() * 0.15),
+        color: colors[i % colors.length].withOpacity(
+          0.85 + rnd.nextDouble() * 0.15,
+        ),
         w: 3 + rnd.nextDouble() * 5,
         h: 3 + rnd.nextDouble() * 7,
         isRect: rnd.nextBool(),
@@ -202,8 +204,9 @@ class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay
             child: AnimatedBuilder(
               animation: _confettiController,
               builder: (_, __) {
-                final curved =
-                    Curves.easeOutCubic.transform(_confettiController.value);
+                final curved = Curves.easeOutCubic.transform(
+                  _confettiController.value,
+                );
                 return CustomPaint(
                   painter: _ConfettiBurstPainter(
                     t: curved,
@@ -314,8 +317,9 @@ class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay
                                 backgroundColor: green,
                                 foregroundColor: ctaOnGreen,
                                 disabledBackgroundColor: green.withOpacity(0.4),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 18),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 18,
+                                ),
                                 elevation: 0,
                                 shadowColor: Colors.transparent,
                                 shape: RoundedRectangleBorder(
@@ -349,7 +353,9 @@ class _ContributionSuccessOverlayState extends State<_ContributionSuccessOverlay
 /// Подписи дней для строк расписания атлета (общие со страницей списка).
 const kAthleteScheduleDayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-List<AthleteScheduleRow> buildAthleteScheduleRows(List<SafeScheduleEvent> events) {
+List<AthleteScheduleRow> buildAthleteScheduleRows(
+  List<SafeScheduleEvent> events,
+) {
   final out = <AthleteScheduleRow>[];
   for (final e in events) {
     final days = [...e.dayIndices]..sort();
@@ -373,14 +379,20 @@ String formatAthleteScheduleTime(int hour, int minute) {
   return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
-String depositCategoryTitle(List<DepositCategory> categories, String categoryId) {
+String depositCategoryTitle(
+  List<DepositCategory> categories,
+  String categoryId,
+) {
   for (final c in categories) {
     if (c.id == categoryId) return c.title;
   }
   return 'Вклад';
 }
 
-IconData depositCategoryIcon(List<DepositCategory> categories, String categoryId) {
+IconData depositCategoryIcon(
+  List<DepositCategory> categories,
+  String categoryId,
+) {
   for (final c in categories) {
     if (c.id == categoryId) return c.icon;
   }
@@ -593,9 +605,7 @@ class _SportContributionConfirmBodyState
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.04),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.22),
-                    ),
+                    border: Border.all(color: Colors.white.withOpacity(0.22)),
                   ),
                   child: _imagePath != null
                       ? ClipRRect(
@@ -661,7 +671,7 @@ class _SportContributionConfirmBodyState
                     ),
                   ),
                   Text(
-                    '${_event.rewardMH} МН',
+                    '${widget.safe.effectiveRewardForContribution(_event.rewardMH)} МН',
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: green,
                       fontWeight: FontWeight.w700,

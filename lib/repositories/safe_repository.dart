@@ -35,8 +35,11 @@ class SafeRepository {
         final list = jsonDecode(categoriesJson) as List<dynamic>?;
         if (list != null && list.isNotEmpty) {
           final categories = list
-              .map((e) => DepositCategory.fromJson(
-                  Map<String, dynamic>.from(e as Map)))
+              .map(
+                (e) => DepositCategory.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
               .toList();
           data = data.copyWith(
             depositCategories: categories,
@@ -55,5 +58,11 @@ class SafeRepository {
       _keyDepositCategories,
       jsonEncode(data.depositCategories.map((e) => e.toJson()).toList()),
     );
+  }
+
+  Future<void> clearAll() async {
+    final prefs = await _storage;
+    await prefs.remove(_keySafeDashboard);
+    await prefs.remove(_keyDepositCategories);
   }
 }

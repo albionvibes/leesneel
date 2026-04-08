@@ -114,6 +114,14 @@ class SafeTabContent extends StatelessWidget {
   }
 
   Widget _buildHeader(ThemeData theme, SafeDashboardData data) {
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final lastApproved = _parseIsoDate(data.lastApprovedContributionDateIso);
+    final daysSinceLastApproved = lastApproved == null
+        ? null
+        : todayDate.difference(lastApproved).inDays;
+    final streakDimmed = data.streakDays <= 0 || daysSinceLastApproved == 2;
+    final proDimmed = daysSinceLastApproved == 2;
     final proClamped = data.proPercent.clamp(0.0, 1.0);
     final proPercentText = '${(proClamped * 100).round()}%';
     return Column(
@@ -177,21 +185,27 @@ class SafeTabContent extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.local_fire_department_rounded,
-                      color: Colors.white.withOpacity(0.7),
+                      color: streakDimmed
+                          ? Colors.white.withOpacity(0.35)
+                          : const Color(0xFFFF8A3C),
                       size: 28,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${data.streakDays}',
                       style: theme.textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
+                        color: streakDimmed
+                            ? Colors.white.withOpacity(0.45)
+                            : Colors.white,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       'дней',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withOpacity(0.5),
+                        color: streakDimmed
+                            ? Colors.white.withOpacity(0.35)
+                            : Colors.white.withOpacity(0.5),
                       ),
                     ),
                   ],
@@ -210,14 +224,20 @@ class SafeTabContent extends StatelessWidget {
                     child: CustomPaint(
                       painter: _CircleProgressPainter(
                         progress: proClamped,
-                        filledColor: const Color(0xFFFFC107),
-                        backgroundColor: Colors.white.withOpacity(0.15),
+                        filledColor: proDimmed
+                            ? const Color(0xFF9CA3AF)
+                            : const Color(0xFFFFC107),
+                        backgroundColor: proDimmed
+                            ? Colors.white.withOpacity(0.08)
+                            : Colors.white.withOpacity(0.15),
                       ),
                       child: Center(
                         child: Text(
                           proPercentText,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: Colors.white,
+                            color: proDimmed
+                                ? Colors.white.withOpacity(0.6)
+                                : Colors.white,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -228,7 +248,9 @@ class SafeTabContent extends StatelessWidget {
                   Text(
                     'PRO',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withOpacity(0.7),
+                      color: proDimmed
+                          ? Colors.white.withOpacity(0.45)
+                          : Colors.white.withOpacity(0.7),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -241,67 +263,83 @@ class SafeTabContent extends StatelessWidget {
     );
   }
 
+  static DateTime? _parseIsoDate(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    final parts = iso.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
+  }
+
   Widget _buildPartnerBlock(ThemeData theme) {
     return _GlassCard(
       padding: const EdgeInsets.all(14),
       borderRadius: BorderRadius.circular(16),
       child: Row(
-          children: [
-            ClipOval(
-              child: Image.asset(
-                _companionAssetPath(companionId),
-                width: 56,
-                height: 56,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => CircleAvatar(
-                  radius: 28,
-                  backgroundColor: SafeTabContent._green.withOpacity(0.2),
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: SafeTabContent._green,
-                    size: 32,
-                  ),
+        children: [
+          ClipOval(
+            child: Image.asset(
+              _companionAssetPath(companionId),
+              width: 56,
+              height: 56,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => CircleAvatar(
+                radius: 28,
+                backgroundColor: SafeTabContent._green.withOpacity(0.2),
+                child: Icon(
+                  Icons.person_rounded,
+                  color: SafeTabContent._green,
+                  size: 32,
                 ),
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white,
-                    height: 1.35,
-                  ),
-                  children: [
-                    const TextSpan(text: 'Партнёр, если есть вопросы — посмотри раздел '),
-                    TextSpan(
-                      text: '«Академия Нила»',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: SafeTabContent._green,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
-                    ),
-                    const TextSpan(text: ' '),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Icon(
-                        Icons.arrow_upward_rounded,
-                        size: 16,
-                        color: SafeTabContent._green,
-                      ),
-                    ),
-                  ],
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  height: 1.35,
                 ),
+                children: [
+                  const TextSpan(
+                    text: 'Партнёр, если есть вопросы — посмотри раздел ',
+                  ),
+                  TextSpan(
+                    text: '«Академия Нила»',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: SafeTabContent._green,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                  const TextSpan(text: ' '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      Icons.arrow_upward_rounded,
+                      size: 16,
+                      color: SafeTabContent._green,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildTilesGrid(
-      BuildContext context, ThemeData theme, SafeDashboardData data) {
+    BuildContext context,
+    ThemeData theme,
+    SafeDashboardData data,
+  ) {
     final showRegulatorSetupTiles = isRegulator;
     return GridView.count(
       shrinkWrap: true,
@@ -347,8 +385,9 @@ class SafeTabContent extends StatelessWidget {
               ? '${data.pendingDepositsCount} на проверке'
               : '(Нет)',
           borderColor: const Color(0xFFEF4444),
-          countBadge:
-              data.pendingDepositsCount > 0 ? data.pendingDepositsCount : null,
+          countBadge: data.pendingDepositsCount > 0
+              ? data.pendingDepositsCount
+              : null,
           onTap: () {},
         ),
       ],
@@ -379,7 +418,9 @@ class SafeTabContent extends StatelessWidget {
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Логика для этой кнопки будет добавлена позже.'),
+                  content: Text(
+                    'Логика для этой кнопки будет добавлена позже.',
+                  ),
                 ),
               );
             },
@@ -394,11 +435,11 @@ class SafeTabContent extends StatelessWidget {
     SafeDashboardData data,
     String companionId,
   ) {
-    final sportCategory = data.depositCategories.cast<DepositCategory?>().firstWhere(
-          (cat) => cat?.id == 'sport',
-          orElse: () => null,
-        );
-    final sportUnlocked = sportCategory != null &&
+    final sportCategory = data.depositCategories
+        .cast<DepositCategory?>()
+        .firstWhere((cat) => cat?.id == 'sport', orElse: () => null);
+    final sportUnlocked =
+        sportCategory != null &&
         sportCategory.subcategories.any((sub) => sub.active);
     if (!sportUnlocked) {
       _showSportLockedDialog(context);
@@ -444,7 +485,9 @@ class SafeTabContent extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFF241E18),
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFB38649).withOpacity(0.35)),
+                    border: Border.all(
+                      color: const Color(0xFFB38649).withOpacity(0.35),
+                    ),
                   ),
                   child: const Icon(
                     Icons.lock_outline_rounded,
@@ -500,10 +543,7 @@ class SafeTabContent extends StatelessWidget {
 
   void _openContributionCost(BuildContext context) {
     final nav = context.read<BottomNavProvider>();
-    showDepositCostSheet(
-      context,
-      onSaved: () => nav.currentIndex = 1,
-    );
+    showDepositCostSheet(context, onSaved: () => nav.currentIndex = 1);
   }
 
   void _openScheduleConfig(BuildContext context) {
@@ -516,17 +556,17 @@ class SafeTabContent extends StatelessWidget {
   }
 
   Widget _buildSmartContractSection(
-      BuildContext context, ThemeData theme, SafeDashboardData data) {
+    BuildContext context,
+    ThemeData theme,
+    SafeDashboardData data,
+  ) {
     const _cardAccent = Color(0xFF2563EB);
     if (data.smartContracts.isEmpty) {
       // Пустое состояние: призыв создать первый смарт-контракт
       return _GlassCard(
         padding: const EdgeInsets.all(16),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _cardAccent.withOpacity(0.2),
-          width: 1,
-        ),
+        border: Border.all(color: _cardAccent.withOpacity(0.2), width: 1),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -581,7 +621,10 @@ class SafeTabContent extends StatelessWidget {
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 14,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
@@ -617,15 +660,15 @@ class SafeTabContent extends StatelessWidget {
   }
 
   Widget _buildSmartContractCard(
-      ThemeData theme, SmartContractGoal contract, Color accent) {
+    ThemeData theme,
+    SmartContractGoal contract,
+    Color accent,
+  ) {
     final progress = contract.progress;
     return _GlassCard(
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: accent.withOpacity(0.2),
-        width: 1,
-      ),
+      border: Border.all(color: accent.withOpacity(0.2), width: 1),
       child: Stack(
         children: [
           Positioned.fill(
@@ -714,7 +757,8 @@ class SafeTabContent extends StatelessWidget {
                     minHeight: 8,
                     backgroundColor: Colors.white.withOpacity(0.12),
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                        SafeTabContent._green),
+                      SafeTabContent._green,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -816,10 +860,7 @@ class _DashboardTile extends StatelessWidget {
     return _GlassCard(
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(
-        color: borderColor.withOpacity(0.22),
-        width: 1,
-      ),
+      border: Border.all(color: borderColor.withOpacity(0.22), width: 1),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -893,7 +934,10 @@ class _DashboardTile extends StatelessWidget {
                   top: -1,
                   right: -1,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E293B),
                       borderRadius: BorderRadius.circular(6),
@@ -975,10 +1019,7 @@ class _DepositTypeButton extends StatelessWidget {
     return _GlassCard(
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: accentColor.withOpacity(0.28),
-        width: 1,
-      ),
+      border: Border.all(color: accentColor.withOpacity(0.28), width: 1),
       child: Material(
         color: Colors.transparent,
         child: InkWell(

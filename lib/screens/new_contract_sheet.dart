@@ -14,9 +14,9 @@ import '../theme/leesneel_layout.dart';
 
 /// Модальное окно создания контракта (Регулятор) или запроса контракта (Атлет).
 /// Одна форма для двух ролей с разными заголовками и кнопкой.
-void showNewContractSheet(BuildContext context) {
+Future<ContractDraft?> showNewContractSheet(BuildContext context) {
   final profile = context.read<UserProvider>().profile!;
-  showModalBottomSheet<void>(
+  return showModalBottomSheet<ContractDraft>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -69,8 +69,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
     super.dispose();
   }
 
-  String get _title =>
-      _isRegulator ? 'Новый контракт' : 'Запрос контракта';
+  String get _title => _isRegulator ? 'Новый контракт' : 'Запрос контракта';
 
   String get _submitButtonLabel =>
       _isRegulator ? 'Добавить на рынок' : 'Отправить запрос';
@@ -119,13 +118,13 @@ class _NewContractSheetState extends State<_NewContractSheet>
           Expanded(
             child: SingleChildScrollView(
               controller: widget.scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: LeesneelLayout.gutter),
+              padding: const EdgeInsets.symmetric(
+                horizontal: LeesneelLayout.gutter,
+              ),
               child: FormBuilder(
                 key: _formKey,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
-                initialValue: {
-                  _costKey: '',
-                },
+                initialValue: {_costKey: ''},
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -189,7 +188,10 @@ class _NewContractSheetState extends State<_NewContractSheet>
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+              borderSide: BorderSide(
+                color: theme.colorScheme.primary,
+                width: 1.5,
+              ),
             ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: LeesneelLayout.gutter,
@@ -198,7 +200,9 @@ class _NewContractSheetState extends State<_NewContractSheet>
           ),
           style: const TextStyle(color: Colors.white),
           validator: FormBuilderValidators.compose([
-            FormBuilderValidators.required(errorText: 'Введите название награды'),
+            FormBuilderValidators.required(
+              errorText: 'Введите название награды',
+            ),
             FormBuilderValidators.minLength(2, errorText: 'Минимум 2 символа'),
           ]),
         ),
@@ -381,9 +385,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
           enabled: isCostEditable,
           keyboardType: isCostEditable ? TextInputType.number : null,
           decoration: InputDecoration(
-            hintText: isCostEditable
-                ? 'Укажите стоимость'
-                : 'Оценит Регулятор',
+            hintText: isCostEditable ? 'Укажите стоимость' : 'Оценит Регулятор',
             hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
             filled: true,
             fillColor: Colors.white.withOpacity(0.06),
@@ -414,12 +416,15 @@ class _NewContractSheetState extends State<_NewContractSheet>
           style: const TextStyle(color: Colors.white),
           validator: isCostEditable
               ? FormBuilderValidators.compose([
-                  FormBuilderValidators.required(errorText: 'Укажите стоимость'),
+                  FormBuilderValidators.required(
+                    errorText: 'Укажите стоимость',
+                  ),
                   FormBuilderValidators.numeric(errorText: 'Только число'),
                   (value) {
                     if (value == null || value.isEmpty) return null;
                     final n = int.tryParse(value);
-                    if (n == null || n < 0) return 'Введите неотрицательное число';
+                    if (n == null || n < 0)
+                      return 'Введите неотрицательное число';
                     return null;
                   },
                 ])
@@ -446,9 +451,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
         backgroundColor: green,
         foregroundColor: Colors.black,
         padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: Text(_submitButtonLabel),
     );
