@@ -190,7 +190,7 @@ class _SportCardState extends State<_SportCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
           decoration: BoxDecoration(
             color: const Color(0xFF0D1016),
             borderRadius: BorderRadius.circular(18),
@@ -213,12 +213,12 @@ class _SportCardState extends State<_SportCard> {
             children: [
               Text(
                 widget.emoji,
-                style: const TextStyle(fontSize: 36),
+                style: const TextStyle(fontSize: 30),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               Text(
                 widget.label,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w500,
                 ),

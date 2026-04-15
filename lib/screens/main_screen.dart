@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import '../widgets/chart_schedule_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
+import 'athlete_sport_contribution_sheet.dart';
 import 'deposit_cost_sheet.dart';
 import 'new_contract_sheet.dart';
 import 'schedule_config_sheet.dart';
@@ -513,6 +516,7 @@ class MainScreen extends StatelessWidget {
     final data = safe.data;
     final marketBalance = data.balanceNc;
     final hasMarketDiscount = data.proPercent >= 0.8;
+    final pendingContractRequests = data.pendingContractRequests;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
@@ -619,6 +623,32 @@ class MainScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+          if (pendingContractRequests.isNotEmpty) ...[
+            Text(
+              isAthlete
+                  ? 'Мои запросы контрактов'
+                  : 'Запросы контрактов от атлета',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < pendingContractRequests.length; i++) ...[
+              _buildContractRequestCard(
+                context: context,
+                theme: theme,
+                green: green,
+                request: pendingContractRequests[i],
+                isRegulator: profile.isRegulator,
+                safe: safe,
+                requestIndex: i,
+              ),
+              if (i != pendingContractRequests.length - 1)
+                const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 24),
+          ],
           if (data.smartContracts.isNotEmpty) ...[
             Text(
               'Контракты на рынке',
@@ -635,6 +665,7 @@ class MainScreen extends StatelessWidget {
                 green: green,
                 profile: profile,
                 contract: data.smartContracts[i],
+                contractIndex: i,
                 safe: safe,
               ),
               if (i != data.smartContracts.length - 1)
@@ -719,6 +750,7 @@ class MainScreen extends StatelessWidget {
     required Color green,
     required UserProfile profile,
     required SmartContractGoal contract,
+    required int contractIndex,
     required SafeProvider safe,
   }) {
     final isAthlete = profile.isAthlete;
@@ -731,6 +763,8 @@ class MainScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
+          _marketContractThumbnail(contract),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,17 +789,21 @@ class MainScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          FilledButton(
-            onPressed: !isAthlete
-                ? null
-                : () => _onBuyContract(context, contract: contract, safe: safe),
-            style: FilledButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.black,
+          if (isAthlete) ...[
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: () => _onBuyContract(
+                context,
+                contractIndex: contractIndex,
+                safe: safe,
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: green,
+                foregroundColor: Colors.black,
+              ),
+              child: const Text('Получить награду'),
             ),
-            child: const Text('Выкупить'),
-          ),
+          ],
         ],
       ),
     );
@@ -781,56 +819,402 @@ class MainScreen extends StatelessWidget {
     final data = safe.data;
     final uploadedSet = data.scheduleSlotPhotoUploadedKeys.toSet();
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
+    final approvedHistory = data.auditHistory
+        .where((entry) => entry.decision == AuditDecision.approved)
+        .toList();
     final isRegulator = profile.isRegulator;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Аудит',
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+    return DefaultTabController(
+      length: 2,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Стол Аудита',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isRegulator
-                ? 'Подтверждай вклады ребенка: только после аппрува начисляются Монеты Нила.'
-                : 'Твои вклады ждут подтверждения регулятора.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: Colors.white.withOpacity(0.64),
-              height: 1.35,
+            const SizedBox(height: 8),
+            Text(
+              isRegulator
+                  ? 'Проверяй фото и принимай решение по каждому контракту.'
+                  : 'Следи за статусами отправленных вкладов.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.64),
+                height: 1.35,
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          if (pendingRows.isEmpty)
-            GlassCard(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Сейчас нет вкладов на аудите.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.7),
+            const SizedBox(height: 20),
+            Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withOpacity(0.09)),
+              ),
+              child: TabBar(
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: const Color(0xFF0A0F1E),
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white.withOpacity(0.5),
+                dividerColor: Colors.transparent,
+                tabs: [
+                  Tab(text: 'Текущие ${pendingRows.length}'),
+                  Tab(text: 'История ${approvedHistory.length}'),
+                ],
               ),
-            )
-          else
-            for (var i = 0; i < pendingRows.length; i++) ...[
-              _buildAuditCard(
-                context: context,
-                theme: theme,
-                green: green,
-                row: pendingRows[i],
-                isRegulator: isRegulator,
-                safe: safe,
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildCurrentAuditList(
+                    context: context,
+                    theme: theme,
+                    green: green,
+                    pendingRows: pendingRows,
+                    isRegulator: isRegulator,
+                    safe: safe,
+                  ),
+                  _buildAuditHistoryList(
+                    theme: theme,
+                    rows: approvedHistory,
+                    isRegulator: isRegulator,
+                  ),
+                ],
               ),
-              if (i != pendingRows.length - 1) const SizedBox(height: 10),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCurrentAuditList({
+    required BuildContext context,
+    required ThemeData theme,
+    required Color green,
+    required List<({SafeScheduleEvent event, int dayIndex})> pendingRows,
+    required bool isRegulator,
+    required SafeProvider safe,
+  }) {
+    if (pendingRows.isEmpty) {
+      return GlassCard(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.fact_check_outlined,
+              size: 40,
+              color: Colors.white.withOpacity(0.35),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Нет контрактов на проверке',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: Colors.white.withOpacity(0.85),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isRegulator
+                  ? 'Когда атлет отправит подтверждение, контракт появится здесь.'
+                  : 'Отправь фото выполнения в календаре, и контракт попадёт на аудит.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.6),
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: pendingRows.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) => _buildAuditCard(
+        context: context,
+        theme: theme,
+        green: green,
+        row: pendingRows[i],
+        isRegulator: isRegulator,
+        safe: safe,
+      ),
+    );
+  }
+
+  Widget _buildAuditHistoryList({
+    required ThemeData theme,
+    required List<AuditHistoryEntry> rows,
+    required bool isRegulator,
+  }) {
+    if (rows.isEmpty) {
+      return GlassCard(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.history_rounded,
+              size: 40,
+              color: Colors.white.withOpacity(0.35),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'История пока пустая',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: Colors.white.withOpacity(0.85),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isRegulator
+                  ? 'Подтвержденные контракты будут сохраняться здесь.'
+                  : 'После подтверждения регулятором вклад появится в истории.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.6),
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: rows.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, i) =>
+          _buildAuditHistoryCard(theme: theme, entry: rows[i]),
+    );
+  }
+
+  Widget _marketContractThumbnail(SmartContractGoal contract) {
+    final path = contract.imagePath;
+    if (path != null && path.isNotEmpty) {
+      final file = File(path);
+      if (file.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(
+            file,
+            width: 44,
+            height: 44,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _marketContractEmojiFallback(contract.sportEmoji),
+          ),
+        );
+      }
+    }
+    return _marketContractEmojiFallback(contract.sportEmoji);
+  }
+
+  Widget _marketContractEmojiFallback(String? sportEmoji) {
+    final emoji = (sportEmoji != null && sportEmoji.isNotEmpty)
+        ? sportEmoji
+        : '🤝';
+    return Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(emoji, style: const TextStyle(fontSize: 24)),
+    );
+  }
+
+  Widget _buildContractRequestCard({
+    required BuildContext context,
+    required ThemeData theme,
+    required Color green,
+    required ContractRequestItem request,
+    required bool isRegulator,
+    required SafeProvider safe,
+    required int requestIndex,
+  }) {
+    final createdLabel = _requestDateLabel(request.requestedAtIso);
+    return GlassCard(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              request.sportEmoji ?? '🤝',
+              style: const TextStyle(fontSize: 24),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.rewardName,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Запрошено: $createdLabel',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: isRegulator
+                ? () => _onConfirmAthleteContractRequest(
+                    context,
+                    safe: safe,
+                    requestIndex: requestIndex,
+                    request: request,
+                  )
+                : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: green,
+              foregroundColor: Colors.black,
+              disabledBackgroundColor: green.withOpacity(0.35),
+              disabledForegroundColor: Colors.black.withOpacity(0.7),
+            ),
+            child: Text(isRegulator ? 'Подтвердить' : 'Ожидает'),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _onConfirmAthleteContractRequest(
+    BuildContext context, {
+    required SafeProvider safe,
+    required int requestIndex,
+    required ContractRequestItem request,
+  }) async {
+    final target = await _promptTargetCoinsForContract(
+      context,
+      rewardName: request.rewardName,
+    );
+    if (!context.mounted || target == null) return;
+    final ok = await safe.confirmContractRequest(
+      requestIndex: requestIndex,
+      targetCoins: target,
+    );
+    if (!context.mounted) return;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Контракт «${request.rewardName}» опубликован на рынке для атлета.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<int?> _promptTargetCoinsForContract(
+    BuildContext context, {
+    required String rewardName,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF0D1016),
+          title: const Text(
+            'Стоимость контракта',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rewardName,
+                style: TextStyle(color: Colors.white.withOpacity(0.72)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'Монеты Нила (МН)',
+                  hintText: 'Например: 500',
+                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
+                  labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Colors.white.withOpacity(0.2),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF16FF76),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final n = int.tryParse(controller.text.trim());
+                if (n != null && n >= 1) {
+                  Navigator.of(dialogContext).pop(n);
+                }
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF16FF76),
+                foregroundColor: Colors.black,
+              ),
+              child: const Text('На рынок'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    return result;
   }
 
   Widget _buildAuditCard({
@@ -842,10 +1226,18 @@ class MainScreen extends StatelessWidget {
     required SafeProvider safe,
   }) {
     final e = row.event;
+    final slotKey = e.scheduleSlotKey(row.dayIndex);
+    final rawProof = safe.data.scheduleSlotProofPhotoPaths[slotKey];
+    final String? resolvedProof = (rawProof != null &&
+            rawProof.isNotEmpty &&
+            File(rawProof).existsSync())
+        ? rawProof
+        : null;
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -865,21 +1257,219 @@ class MainScreen extends StatelessWidget {
                     color: Colors.white.withOpacity(0.65),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3A2F18),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFFFBBF24).withOpacity(0.5),
+                    ),
+                  ),
+                  child: Text(
+                    'Ожидание',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFFFBBF24),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (resolvedProof != null) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Фото подтверждения',
+              child: _auditActionIcon(
+                icon: Icons.photo_outlined,
+                background: Colors.white.withOpacity(0.08),
+                iconColor: Colors.white.withOpacity(0.92),
+                borderColor: Colors.white.withOpacity(0.22),
+                onTap: () =>
+                    _showScheduleAuditProofPhoto(context, resolvedProof),
+              ),
+            ),
+          ],
+          if (isRegulator) ...[
+            const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _auditActionIcon(
+                  icon: Icons.check_rounded,
+                  background: green.withOpacity(0.2),
+                  iconColor: green,
+                  borderColor: green.withOpacity(0.45),
+                  onTap: () =>
+                      _onApproveContribution(context, safe: safe, row: row),
+                ),
+                const SizedBox(width: 8),
+                _auditActionIcon(
+                  icon: Icons.close_rounded,
+                  background: const Color(0xFF7F1D1D).withOpacity(0.38),
+                  iconColor: const Color(0xFFF87171),
+                  borderColor: const Color(0xFFF87171).withOpacity(0.45),
+                  onTap: () =>
+                      _onRejectContribution(context, safe: safe, row: row),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showScheduleAuditProofPhoto(BuildContext context, String path) {
+    final file = File(path);
+    if (!file.existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Файл фото не найден на устройстве.')),
+      );
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: const Color(0xFF0D1016),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Подтверждение вклада',
+                        style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+                  maxWidth: MediaQuery.sizeOf(ctx).width - 32,
+                ),
+                child: InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4,
+                  child: Image.file(
+                    file,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Не удалось открыть изображение.',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAuditHistoryCard({
+    required ThemeData theme,
+    required AuditHistoryEntry entry,
+  }) {
+    final color = const Color(0xFF22C55E);
+    return GlassCard(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.subcategoryTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_dayLabel(entry.dayIndex)} · ${_timeLabel(entry.hour, entry.minute)} · ${entry.rewardMH} МН',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.65),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Подтверждено: ${_requestDateLabel(entry.decidedAtIso)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.55),
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 12),
-          FilledButton(
-            onPressed: !isRegulator
-                ? null
-                : () => _onApproveContribution(context, safe: safe, row: row),
-            style: FilledButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.black,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F2B1A),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: color.withOpacity(0.45)),
             ),
-            child: Text(isRegulator ? 'Аппрув' : 'На аудите'),
+            child: Text(
+              'Выполнено',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _auditActionIcon({
+    required IconData icon,
+    required Color background,
+    required Color iconColor,
+    required Color borderColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: background,
+          border: Border.all(color: borderColor),
+        ),
+        child: Icon(icon, color: iconColor, size: 22),
       ),
     );
   }
@@ -923,6 +1513,25 @@ class MainScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _onRejectContribution(
+    BuildContext context, {
+    required SafeProvider safe,
+    required ({SafeScheduleEvent event, int dayIndex}) row,
+  }) async {
+    final rejected = await safe.rejectUploadedScheduleSlot(
+      row.event,
+      row.dayIndex,
+    );
+    if (!context.mounted || !rejected) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Вклад отклонен и возвращен атлету на повторную отправку.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _onCreateOrRequestContract(
     BuildContext context,
     UserProfile profile,
@@ -937,6 +1546,8 @@ class MainScreen extends StatelessWidget {
           title: draft.rewardName,
           currentCoins: 0,
           targetCoins: draft.costCoins,
+          imagePath: draft.imagePath,
+          sportEmoji: draft.sportEmoji,
         ),
       ];
       await safe.setSmartContracts(updated);
@@ -947,27 +1558,37 @@ class MainScreen extends StatelessWidget {
       );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Запрос отправлен Регулятору.')),
+    await safe.addContractRequest(
+      rewardName: draft.rewardName,
+      imagePath: draft.imagePath,
+      sportEmoji: draft.sportEmoji,
+    );
+    if (!context.mounted) return;
+    showContributionSuccessCelebration(
+      context,
+      companionAssetPath: _companionAssetPath(profile.companionId),
+      heroEmoji: '🤝',
+      message:
+          'Запрос на контракт отправлен Регулятору. Отличный шаг к новой цели — ждём подтверждения!',
     );
   }
 
   Future<void> _onBuyContract(
     BuildContext context, {
-    required SmartContractGoal contract,
+    required int contractIndex,
     required SafeProvider safe,
   }) async {
-    final spent = await safe.spendOnMarket(contract.targetCoins);
+    final spent = await safe.claimMarketContractAt(contractIndex);
     if (!context.mounted) return;
     if (spent == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Недостаточно Монет Нила для выкупа.')),
+        const SnackBar(content: Text('Монет Нила не хватает на эту награду.')),
       );
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Контракт выкуплен за $spent МН.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Награда получена! Потрачено $spent МН.')),
+    );
   }
 
   static String _dayLabel(int day) {
@@ -980,6 +1601,16 @@ class MainScreen extends StatelessWidget {
     final h = hour.toString().padLeft(2, '0');
     final m = minute.toString().padLeft(2, '0');
     return '$h:$m';
+  }
+
+  static String _requestDateLabel(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return 'недавно';
+    final d = parsed.day.toString().padLeft(2, '0');
+    final m = parsed.month.toString().padLeft(2, '0');
+    final h = parsed.hour.toString().padLeft(2, '0');
+    final min = parsed.minute.toString().padLeft(2, '0');
+    return '$d.$m $h:$min';
   }
 
   Future<void> _onResetAthleteSafe(BuildContext context) async {

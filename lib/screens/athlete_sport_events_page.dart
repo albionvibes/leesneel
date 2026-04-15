@@ -9,11 +9,25 @@ import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
 import 'athlete_sport_contribution_sheet.dart';
 
-/// Полноэкранный список событий календаря для подтверждения вклада «Спорт».
+/// События графика вкладов для одной категории (Спорт, Поведение, IQ, Спецпроект).
+///
+/// [embedded] + [onEmbeddedBack] — вложение во вкладку «Сейф»; иначе полноэкранный маршрут.
 class AthleteSportEventsPage extends StatefulWidget {
-  const AthleteSportEventsPage({super.key, required this.companionId});
+  const AthleteSportEventsPage({
+    super.key,
+    required this.companionId,
+    required this.categoryId,
+    this.embedded = false,
+    this.onEmbeddedBack,
+  }) : assert(!embedded || onEmbeddedBack != null);
 
   final String companionId;
+
+  /// Категория вклада ([DepositCategory.id]): только её события.
+  final String categoryId;
+
+  final bool embedded;
+  final VoidCallback? onEmbeddedBack;
 
   static String companionAssetPath(String id) {
     switch (id) {
@@ -35,24 +49,149 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final green = theme.colorScheme.primary;
+    final accent = depositCategorySafeAccentColor(widget.categoryId);
     final safe = context.watch<SafeProvider>();
     final data = safe.data;
     final categories = data.depositCategories.isNotEmpty
         ? data.depositCategories
         : defaultDepositCategories;
-    final rows = buildAthleteScheduleRows(data.scheduleEvents);
+    final allRows = buildAthleteScheduleRows(data.scheduleEvents);
+    final rows = allRows.where((r) {
+      final resolvedCategoryId = resolveScheduleEventCategoryId(
+        categories,
+        rawCategoryId: r.event.categoryId,
+        subcategoryTitle: r.event.subcategoryTitle,
+      );
+      return resolvedCategoryId == widget.categoryId;
+    }).toList();
     final uploadedSlotKeys = data.scheduleSlotPhotoUploadedKeys.toSet();
     final rowsByCategory = _groupRowsByCategory(rows, categories);
     final selectedRowsByCategory = _selectedRowsByCategory(rowsByCategory);
-    final visibleRowsCount = selectedRowsByCategory.values.fold<int>(
-      0,
-      (sum, list) => sum + list.length,
+
+    final screenTitle =
+        championSafeDepositButtonLabelForId(categories, widget.categoryId);
+    final mascotHint = rows.isEmpty
+        ? 'В категории «$screenTitle» пока нет событий в графике. Попроси регулятора добавить слоты в расписание для этой категории.'
+        : 'Выбери событие, выполни его и отправь фото. После проверки получишь Монеты Нила.';
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF0D1016),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.all(8),
+            ),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 18,
+            ),
+            onPressed: () {
+              if (widget.embedded) {
+                widget.onEmbeddedBack?.call();
+              } else {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          screenTitle,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: accent,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
+        GlassCard(
+          borderRadius: BorderRadius.circular(18),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(36),
+                child: Image.asset(
+                  AthleteSportEventsPage.companionAssetPath(
+                    widget.companionId,
+                  ),
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => CircleAvatar(
+                    radius: 36,
+                    backgroundColor: accent.withOpacity(0.2),
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: accent,
+                      size: 36,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    mascotHint,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (rowsByCategory.length > 1) ...[
+          const SizedBox(height: 8),
+          _buildCategoryFilterChips(
+            context: context,
+            categories: categories,
+            rowsByCategory: rowsByCategory,
+          ),
+        ],
+        const SizedBox(height: 10),
+        Expanded(
+          child: rows.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: LeesneelLayout.gutter,
+                    ),
+                    child: Text(
+                      'В этой категории пока нет слотов',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: Colors.white.withOpacity(0.45),
+                      ),
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: _buildCategorySections(
+                    context: context,
+                    categories: categories,
+                    rowsByCategory: selectedRowsByCategory,
+                    uploadedSlotKeys: uploadedSlotKeys,
+                    accent: accent,
+                  ),
+                ),
+        ),
+      ],
     );
 
-    final mascotHint = rows.isEmpty
-        ? 'Пока в календаре нет событий. Напомни регулятору настроить график вкладов — тогда здесь появятся твои задачи, и ты сможешь отправлять фото для подтверждения.'
-        : 'Выбери событие, выполни его и отправь фото. После проверки получишь Монеты Нила.';
+    if (widget.embedded) {
+      return column;
+    }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -61,124 +200,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
         children: [
           const LeesneelBackground(),
           LeesneelContentInset(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D1016),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(8),
-                    ),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Вклад: спорт',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                GlassCard(
-                  borderRadius: BorderRadius.circular(18),
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(36),
-                        child: Image.asset(
-                          AthleteSportEventsPage.companionAssetPath(
-                            widget.companionId,
-                          ),
-                          width: 72,
-                          height: 72,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => CircleAvatar(
-                            radius: 36,
-                            backgroundColor: green.withOpacity(0.2),
-                            child: Icon(
-                              Icons.person_rounded,
-                              color: green,
-                              size: 36,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            mascotHint,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  rows.isEmpty
-                      ? 'События'
-                      : 'События в календаре ($visibleRowsCount) · категорий: ${selectedRowsByCategory.length}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white.withOpacity(0.72),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (rowsByCategory.length > 1) ...[
-                  const SizedBox(height: 8),
-                  _buildCategoryFilterChips(
-                    context: context,
-                    categories: categories,
-                    rowsByCategory: rowsByCategory,
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Expanded(
-                  child: rows.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: LeesneelLayout.gutter,
-                            ),
-                            child: Text(
-                              'График пока пустой',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: Colors.white.withOpacity(0.45),
-                              ),
-                            ),
-                          ),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          children: _buildCategorySections(
-                            context: context,
-                            categories: categories,
-                            rowsByCategory: selectedRowsByCategory,
-                            uploadedSlotKeys: uploadedSlotKeys,
-                            green: green,
-                          ),
-                        ),
-                ),
-              ],
-            ),
+            child: column,
           ),
         ],
       ),
@@ -194,7 +216,12 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
       grouped[c.id] = <AthleteScheduleRow>[];
     }
     for (final row in rows) {
-      (grouped[row.event.categoryId] ??= <AthleteScheduleRow>[]).add(row);
+      final resolvedCategoryId = resolveScheduleEventCategoryId(
+        categories,
+        rawCategoryId: row.event.categoryId,
+        subcategoryTitle: row.event.subcategoryTitle,
+      );
+      (grouped[resolvedCategoryId] ??= <AthleteScheduleRow>[]).add(row);
     }
     grouped.removeWhere((_, value) => value.isEmpty);
     return grouped;
@@ -205,7 +232,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     required List<DepositCategory> categories,
     required Map<String, List<AthleteScheduleRow>> rowsByCategory,
     required Set<String> uploadedSlotKeys,
-    required Color green,
+    required Color accent,
   }) {
     final theme = Theme.of(context);
     final sections = <Widget>[];
@@ -326,7 +353,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                           Text(
                             '${e.rewardMH} МН',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: green.withOpacity(0.95),
+                              color: accent.withOpacity(0.95),
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -366,7 +393,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     required List<DepositCategory> categories,
     required Map<String, List<AthleteScheduleRow>> rowsByCategory,
   }) {
-    final theme = Theme.of(context);
     final chips = <Widget>[];
 
     chips.add(

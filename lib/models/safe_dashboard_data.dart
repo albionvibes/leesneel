@@ -85,10 +85,13 @@ class SafeDashboardData {
     this.contractsCount = 0,
     this.pendingDepositsCount = 0,
     this.smartContracts = const [],
+    this.pendingContractRequests = const [],
     this.depositCategories = const [],
     this.scheduleEvents = const [],
     this.scheduleSlotPhotoUploadedKeys = const [],
-  });
+    Map<String, String>? scheduleSlotProofPhotoPaths,
+    this.auditHistory = const [],
+  }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
   /// Баланс в Монетах Нила (NC).
   final int balanceNc;
@@ -124,6 +127,9 @@ class SafeDashboardData {
   /// Список смарт-контрактов (целей) для отображения в блоке внизу.
   final List<SmartContractGoal> smartContracts;
 
+  /// Запросы на создание контракта, отправленные атлетом регулятору.
+  final List<ContractRequestItem> pendingContractRequests;
+
   /// Сохранённые категории и стоимость вкладов (для родителя и ребёнка).
   final List<DepositCategory> depositCategories;
 
@@ -132,6 +138,16 @@ class SafeDashboardData {
 
   /// Ключи слотов [SafeScheduleEvent.scheduleSlotKey], по которым атлет отправил фото на проверку.
   final List<String> scheduleSlotPhotoUploadedKeys;
+
+  /// Локальные пути к копиям фото (nullable storage: после hot reload / битого JSON не падаем).
+  final Map<String, String>? _scheduleSlotProofPhotoPaths;
+
+  /// Локальные пути к копиям фото подтверждения по ключу слота (только пока слот в очереди аудита).
+  Map<String, String> get scheduleSlotProofPhotoPaths =>
+      _scheduleSlotProofPhotoPaths ?? const {};
+
+  /// История решений аудита по слотам (подтверждено/отклонено).
+  final List<AuditHistoryEntry> auditHistory;
 
   SafeDashboardData copyWith({
     int? balanceNc,
@@ -144,9 +160,12 @@ class SafeDashboardData {
     int? contractsCount,
     int? pendingDepositsCount,
     List<SmartContractGoal>? smartContracts,
+    List<ContractRequestItem>? pendingContractRequests,
     List<DepositCategory>? depositCategories,
     List<SafeScheduleEvent>? scheduleEvents,
     List<String>? scheduleSlotPhotoUploadedKeys,
+    Map<String, String>? scheduleSlotProofPhotoPaths,
+    List<AuditHistoryEntry>? auditHistory,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -164,10 +183,15 @@ class SafeDashboardData {
       contractsCount: contractsCount ?? this.contractsCount,
       pendingDepositsCount: pendingDepositsCount ?? this.pendingDepositsCount,
       smartContracts: smartContracts ?? this.smartContracts,
+      pendingContractRequests:
+          pendingContractRequests ?? this.pendingContractRequests,
       depositCategories: depositCategories ?? this.depositCategories,
       scheduleEvents: scheduleEvents ?? this.scheduleEvents,
       scheduleSlotPhotoUploadedKeys:
           scheduleSlotPhotoUploadedKeys ?? this.scheduleSlotPhotoUploadedKeys,
+      scheduleSlotProofPhotoPaths:
+          scheduleSlotProofPhotoPaths ?? _scheduleSlotProofPhotoPaths,
+      auditHistory: auditHistory ?? this.auditHistory,
     );
   }
 
@@ -182,16 +206,25 @@ class SafeDashboardData {
     'contractsCount': contractsCount,
     'pendingDepositsCount': pendingDepositsCount,
     'smartContracts': smartContracts.map((e) => e.toJson()).toList(),
+    'pendingContractRequests': pendingContractRequests
+        .map((e) => e.toJson())
+        .toList(),
     'depositCategories': depositCategories.map((e) => e.toJson()).toList(),
     'scheduleEvents': scheduleEvents.map((e) => e.toJson()).toList(),
     'scheduleSlotPhotoUploadedKeys': scheduleSlotPhotoUploadedKeys,
+    'scheduleSlotProofPhotoPaths':
+        _scheduleSlotProofPhotoPaths ?? const <String, String>{},
+    'auditHistory': auditHistory.map((e) => e.toJson()).toList(),
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
     final list = json['smartContracts'] as List<dynamic>?;
+    final pendingRequestList =
+        json['pendingContractRequests'] as List<dynamic>?;
     final catList = json['depositCategories'] as List<dynamic>?;
     final scheduleList = json['scheduleEvents'] as List<dynamic>?;
     final photoKeys = json['scheduleSlotPhotoUploadedKeys'] as List<dynamic>?;
+    final auditHistoryList = json['auditHistory'] as List<dynamic>?;
     return SafeDashboardData(
       balanceNc: json['balanceNc'] as int? ?? 0,
       streakDays: json['streakDays'] as int? ?? 0,
@@ -209,6 +242,15 @@ class SafeDashboardData {
           ? list
                 .map(
                   (e) => SmartContractGoal.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : [],
+      pendingContractRequests: pendingRequestList != null
+          ? pendingRequestList
+                .map(
+                  (e) => ContractRequestItem.fromJson(
                     Map<String, dynamic>.from(e as Map),
                   ),
                 )
@@ -235,6 +277,115 @@ class SafeDashboardData {
       scheduleSlotPhotoUploadedKeys: photoKeys != null
           ? photoKeys.map((e) => e.toString()).toList()
           : [],
+      scheduleSlotProofPhotoPaths:
+          _decodeScheduleSlotProofPhotoPaths(json['scheduleSlotProofPhotoPaths']),
+      auditHistory: auditHistoryList != null
+          ? auditHistoryList
+                .map(
+                  (e) => AuditHistoryEntry.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : [],
+    );
+  }
+
+  /// Безопасный разбор: только объект с строковыми путями; иначе null (пустая карта через геттер).
+  static Map<String, String>? _decodeScheduleSlotProofPhotoPaths(Object? raw) {
+    if (raw == null) return null;
+    if (raw is! Map) return null;
+    final out = <String, String>{};
+    for (final e in raw.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      final path = v.toString();
+      if (path.isEmpty) continue;
+      out[e.key.toString()] = path;
+    }
+    return out.isEmpty ? null : Map<String, String>.from(out);
+  }
+}
+
+enum AuditDecision { approved, rejected }
+
+class AuditHistoryEntry {
+  const AuditHistoryEntry({
+    required this.categoryId,
+    required this.subcategoryTitle,
+    required this.dayIndex,
+    required this.hour,
+    required this.minute,
+    required this.rewardMH,
+    required this.decidedAtIso,
+    required this.decision,
+  });
+
+  final String categoryId;
+  final String subcategoryTitle;
+  final int dayIndex;
+  final int hour;
+  final int minute;
+  final int rewardMH;
+  final String decidedAtIso;
+  final AuditDecision decision;
+
+  Map<String, dynamic> toJson() => {
+    'categoryId': categoryId,
+    'subcategoryTitle': subcategoryTitle,
+    'dayIndex': dayIndex,
+    'hour': hour,
+    'minute': minute,
+    'rewardMH': rewardMH,
+    'decidedAtIso': decidedAtIso,
+    'decision': decision.name,
+  };
+
+  static AuditHistoryEntry fromJson(Map<String, dynamic> json) {
+    final decisionRaw = json['decision'] as String? ?? 'approved';
+    final decision = decisionRaw == AuditDecision.rejected.name
+        ? AuditDecision.rejected
+        : AuditDecision.approved;
+    return AuditHistoryEntry(
+      categoryId: json['categoryId'] as String? ?? '',
+      subcategoryTitle: json['subcategoryTitle'] as String? ?? '',
+      dayIndex: (json['dayIndex'] as num?)?.toInt() ?? 0,
+      hour: (json['hour'] as num?)?.toInt() ?? 0,
+      minute: (json['minute'] as num?)?.toInt() ?? 0,
+      rewardMH: (json['rewardMH'] as num?)?.toInt() ?? 0,
+      decidedAtIso: json['decidedAtIso'] as String? ?? '',
+      decision: decision,
+    );
+  }
+}
+
+/// Запрос от атлета на добавление нового контракта в «Рынок».
+class ContractRequestItem {
+  const ContractRequestItem({
+    required this.rewardName,
+    this.imagePath,
+    this.sportEmoji,
+    required this.requestedAtIso,
+  });
+
+  final String rewardName;
+  final String? imagePath;
+  final String? sportEmoji;
+  final String requestedAtIso;
+
+  Map<String, dynamic> toJson() => {
+    'rewardName': rewardName,
+    'imagePath': imagePath,
+    'sportEmoji': sportEmoji,
+    'requestedAtIso': requestedAtIso,
+  };
+
+  static ContractRequestItem fromJson(Map<String, dynamic> json) {
+    return ContractRequestItem(
+      rewardName: json['rewardName'] as String? ?? '',
+      imagePath: json['imagePath'] as String?,
+      sportEmoji: json['sportEmoji'] as String?,
+      requestedAtIso: json['requestedAtIso'] as String? ?? '',
     );
   }
 }
@@ -246,6 +397,8 @@ class SmartContractGoal {
     required this.currentCoins,
     required this.targetCoins,
     this.iconDataName,
+    this.imagePath,
+    this.sportEmoji,
   });
 
   final String title;
@@ -255,15 +408,31 @@ class SmartContractGoal {
   /// Имя иконки (например 'sports_soccer_rounded') для сериализации.
   final String? iconDataName;
 
-  double get progress =>
-      targetCoins > 0 ? (currentCoins / targetCoins).clamp(0.0, 1.0) : 0.0;
-  int get progressPercent => (progress * 100).round();
+  /// Фото награды (локальный путь), если задано при создании.
+  final String? imagePath;
+
+  /// Эмодзи иконки вида спорта (если без фото).
+  final String? sportEmoji;
+
+  /// Доля баланса NC к цене цели (0.0–1.0). Один баланс отражается на каждой карточке.
+  double progressFromBalanceNc(int balanceNc) {
+    if (targetCoins <= 0) return 0.0;
+    return (balanceNc / targetCoins).clamp(0.0, 1.0);
+  }
+
+  /// Процент к цене цели (0–100); при балансе >= цены — 100.
+  int progressPercentFromBalanceNc(int balanceNc) {
+    if (targetCoins <= 0) return 0;
+    return (progressFromBalanceNc(balanceNc) * 100).round();
+  }
 
   Map<String, dynamic> toJson() => {
     'title': title,
     'currentCoins': currentCoins,
     'targetCoins': targetCoins,
     'iconDataName': iconDataName,
+    'imagePath': imagePath,
+    'sportEmoji': sportEmoji,
   };
 
   static SmartContractGoal fromJson(Map<String, dynamic> json) {
@@ -272,6 +441,8 @@ class SmartContractGoal {
       currentCoins: json['currentCoins'] as int? ?? 0,
       targetCoins: json['targetCoins'] as int? ?? 0,
       iconDataName: json['iconDataName'] as String?,
+      imagePath: json['imagePath'] as String?,
+      sportEmoji: json['sportEmoji'] as String?,
     );
   }
 }

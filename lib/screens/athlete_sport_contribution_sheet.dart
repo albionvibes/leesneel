@@ -24,6 +24,8 @@ const _kContributionSuccessMessage =
 void showContributionSuccessCelebration(
   BuildContext context, {
   required String companionAssetPath,
+  String message = _kContributionSuccessMessage,
+  String heroEmoji = '🏆',
 }) {
   final barrierLabel =
       Localizations.of<MaterialLocalizations>(
@@ -40,6 +42,8 @@ void showContributionSuccessCelebration(
     pageBuilder: (dialogContext, _, __) {
       return _ContributionSuccessOverlay(
         companionAssetPath: companionAssetPath,
+        message: message,
+        heroEmoji: heroEmoji,
         onDismiss: () => Navigator.of(dialogContext).pop(),
       );
     },
@@ -112,10 +116,14 @@ class _ConfettiBurstPainter extends CustomPainter {
 class _ContributionSuccessOverlay extends StatefulWidget {
   const _ContributionSuccessOverlay({
     required this.companionAssetPath,
+    required this.message,
+    required this.heroEmoji,
     required this.onDismiss,
   });
 
   final String companionAssetPath;
+  final String message;
+  final String heroEmoji;
   final VoidCallback onDismiss;
 
   @override
@@ -220,10 +228,10 @@ class _ContributionSuccessOverlayState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
-                  '🏆',
+                Text(
+                  widget.heroEmoji,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 96, height: 1),
+                  style: const TextStyle(fontSize: 96, height: 1),
                 ),
                 const SizedBox(height: 28),
                 Padding(
@@ -271,7 +279,7 @@ class _ContributionSuccessOverlayState
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(
-                            _kContributionSuccessMessage,
+                            widget.message,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: Colors.white,
                               height: 1.38,
@@ -490,10 +498,24 @@ class _SportContributionConfirmBodyState
     final nav = Navigator.of(context);
     final safe = widget.safe;
     setState(() => _submitting = true);
-    await safe.markScheduleSlotPhotoUploaded(
+    final queued = await safe.markScheduleSlotPhotoUploaded(
       widget.row.event,
       widget.row.dayIndex,
+      proofImagePath: _imagePath!,
     );
+    if (!queued) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось отправить на аудит: вклад уже в очереди, слот не найден '
+            'в графике или не удалось сохранить фото. Попробуй другое фото или обнови экран.',
+          ),
+        ),
+      );
+      return;
+    }
     final next = safe.data.pendingDepositsCount + 1;
     await safe.updateCounts(pendingDepositsCount: next);
     if (!mounted) return;

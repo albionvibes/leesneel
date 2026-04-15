@@ -1,5 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' show join;
+import 'package:path_provider/path_provider.dart';
 
 import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
@@ -12,7 +18,7 @@ class SafeProvider with ChangeNotifier {
 
   final SafeRepository _repository;
 
-  SafeDashboardData _data = const SafeDashboardData();
+  SafeDashboardData _data = SafeDashboardData();
   bool _loading = true;
 
   SafeDashboardData get data => _data;
@@ -21,9 +27,9 @@ class SafeProvider with ChangeNotifier {
   Future<void> load() async {
     _loading = true;
     notifyListeners();
-    _data = await _repository.load();
-    final reconciled = _reconcileDailyState(_data);
-    if (!_sameProgressState(_data, reconciled)) {
+    final loaded = await _repository.load();
+    final reconciled = _normalizeScheduleData(_reconcileDailyState(loaded));
+    if (!_sameDashboardState(loaded, reconciled)) {
       _data = reconciled;
       await _repository.save(_data);
     } else {
@@ -73,13 +79,25 @@ class SafeProvider with ChangeNotifier {
     return reward;
   }
 
-  /// Списать монеты при выкупе контракта на Рынке.
-  /// Возвращает итоговую стоимость (с учетом скидки PRO >= 80%) или null, если не хватает баланса.
-  Future<int?> spendOnMarket(int baseCostNc) async {
+  /// Атлет получил награду по контракту на Рынке: списание МН и снятие контракта с рынка.
+  /// Возвращает итоговую стоимость (с учётом скидки PRO >= 80%) или null, если индекс
+  /// неверен или не хватает баланса.
+  Future<int?> claimMarketContractAt(int index) async {
     final normalized = _reconcileDailyState(_data);
-    final discounted = effectiveMarketCost(baseCostNc, data: normalized);
+    final list = normalized.smartContracts;
+    if (index < 0 || index >= list.length) return null;
+    final contract = list[index];
+    final discounted = effectiveMarketCost(
+      contract.targetCoins,
+      data: normalized,
+    );
     if (normalized.balanceNc < discounted) return null;
-    _data = normalized.copyWith(balanceNc: normalized.balanceNc - discounted);
+    final next = [...list]..removeAt(index);
+    _data = normalized.copyWith(
+      balanceNc: normalized.balanceNc - discounted,
+      smartContracts: next,
+      contractsCount: next.length,
+    );
     await _repository.save(_data);
     notifyListeners();
     return discounted;
@@ -108,8 +126,9 @@ class SafeProvider with ChangeNotifier {
 
   /// Сохранить настройки стоимости вкладов (категории и подкатегории). Данные общие для родителя и ребёнка.
   Future<void> setDepositCategories(List<DepositCategory> categories) async {
+    final normalizedCategories = _normalizeDepositCategories(categories);
     _data = _data.copyWith(
-      depositCategories: categories,
+      depositCategories: normalizedCategories,
       contributionCostConfigured: true,
     );
     await _repository.save(_data);
@@ -124,14 +143,28 @@ class SafeProvider with ChangeNotifier {
 
   /// Сохранить события графика вкладов.
   Future<void> setScheduleEvents(List<SafeScheduleEvent> events) async {
-    final validKeys = _validScheduleSlotKeys(events);
+    final categories = _data.depositCategories.isNotEmpty
+        ? _data.depositCategories
+        : defaultDepositCategories;
+    final normalizedEvents = _normalizeScheduleEvents(events, categories);
+    final validKeys = _validScheduleSlotKeys(normalizedEvents);
+    final oldKeys = _data.scheduleSlotPhotoUploadedKeys.toSet();
     final pruned = _data.scheduleSlotPhotoUploadedKeys
         .where(validKeys.contains)
         .toList();
+    final dropped = oldKeys.difference(pruned.toSet());
+    for (final k in dropped) {
+      await _deleteProofFile(_data.scheduleSlotProofPhotoPaths[k]);
+    }
+    final nextPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths);
+    for (final k in dropped) {
+      nextPaths.remove(k);
+    }
     _data = _data.copyWith(
-      scheduleEvents: events,
-      scheduleConfigured: events.isNotEmpty,
+      scheduleEvents: normalizedEvents,
+      scheduleConfigured: normalizedEvents.isNotEmpty,
       scheduleSlotPhotoUploadedKeys: pruned,
+      scheduleSlotProofPhotoPaths: nextPaths,
     );
     await _repository.save(_data);
     notifyListeners();
@@ -147,26 +180,35 @@ class SafeProvider with ChangeNotifier {
     return out;
   }
 
-  /// Атлет отправил фото по слоту — регулятор видит «Фото загружено» в графике.
-  Future<void> markScheduleSlotPhotoUploaded(
+  /// Атлет отправил фото по слоту — регулятор видит слот в аудите.
+  /// [proofImagePath] — выбранный файл; копируется в каталог приложения, путь хранится до решения аудита.
+  /// Возвращает `true`, если вклад поставлен в очередь на подтверждение (новый ключ).
+  Future<bool> markScheduleSlotPhotoUploaded(
     SafeScheduleEvent event,
-    int dayIndex,
-  ) async {
-    if (dayIndex < 0 || dayIndex > 6) return;
-    final exists = _data.scheduleEvents.any(
-      (e) => _sameScheduleEvent(e, event) && e.dayIndices.contains(dayIndex),
+    int dayIndex, {
+    required String proofImagePath,
+  }) async {
+    final stored = _findScheduleEventForSlot(event, dayIndex);
+    if (stored == null) return false;
+    final key = stored.scheduleSlotKey(dayIndex);
+    if (_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
+    final dest = await _persistProofPhotoCopy(
+      slotKey: key,
+      sourcePath: proofImagePath,
     );
-    if (!exists) return;
-    final key = event.scheduleSlotKey(dayIndex);
-    if (_data.scheduleSlotPhotoUploadedKeys.contains(key)) return;
+    if (dest == null) return false;
+    final nextPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
+      ..[key] = dest;
     _data = _data.copyWith(
       scheduleSlotPhotoUploadedKeys: [
         ..._data.scheduleSlotPhotoUploadedKeys,
         key,
       ],
+      scheduleSlotProofPhotoPaths: nextPaths,
     );
     await _repository.save(_data);
     notifyListeners();
+    return true;
   }
 
   /// Подтвердить вклад по конкретному слоту календаря:
@@ -175,16 +217,58 @@ class SafeProvider with ChangeNotifier {
     SafeScheduleEvent event,
     int dayIndex,
   ) async {
-    if (dayIndex < 0 || dayIndex > 6) return null;
-    final key = event.scheduleSlotKey(dayIndex);
+    final stored = _findScheduleEventForSlot(event, dayIndex);
+    if (stored == null) return null;
+    final key = stored.scheduleSlotKey(dayIndex);
     if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return null;
+    final proofPath = _data.scheduleSlotProofPhotoPaths[key];
+    await _deleteProofFile(proofPath);
+    final photoPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
+      ..remove(key);
     final remaining = [..._data.scheduleSlotPhotoUploadedKeys]..remove(key);
-    _data = _data.copyWith(scheduleSlotPhotoUploadedKeys: remaining);
+    _data = _data.copyWith(
+      scheduleSlotPhotoUploadedKeys: remaining,
+      scheduleSlotProofPhotoPaths: photoPaths,
+    );
+    _appendAuditHistoryEntry(
+      event: stored,
+      dayIndex: dayIndex,
+      decision: AuditDecision.approved,
+    );
     final rewarded = await approveContribution(
-      baseRewardNc: event.rewardMH,
+      baseRewardNc: stored.rewardMH,
       decrementPending: true,
     );
     return rewarded;
+  }
+
+  /// Отклонить вклад по слоту: убрать из текущего аудита и вернуть атлету на доработку.
+  Future<bool> rejectUploadedScheduleSlot(
+    SafeScheduleEvent event,
+    int dayIndex,
+  ) async {
+    final stored = _findScheduleEventForSlot(event, dayIndex);
+    if (stored == null) return false;
+    final key = stored.scheduleSlotKey(dayIndex);
+    if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
+    final proofPath = _data.scheduleSlotProofPhotoPaths[key];
+    await _deleteProofFile(proofPath);
+    final photoPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
+      ..remove(key);
+    final remaining = [..._data.scheduleSlotPhotoUploadedKeys]..remove(key);
+    _data = _data.copyWith(
+      scheduleSlotPhotoUploadedKeys: remaining,
+      scheduleSlotProofPhotoPaths: photoPaths,
+      pendingDepositsCount: math.max(0, _data.pendingDepositsCount - 1),
+    );
+    _appendAuditHistoryEntry(
+      event: stored,
+      dayIndex: dayIndex,
+      decision: AuditDecision.rejected,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    return true;
   }
 
   /// Убрать один день из записи графика (родитель). Если дней не осталось — удалить запись.
@@ -228,6 +312,38 @@ class SafeProvider with ChangeNotifier {
         b.dayIndices.every((d) => sa.contains(d));
   }
 
+  /// Находит событие в сохранённом графике по слоту (день + время + подкатегория + награда),
+  /// с учётом разных способов записи [categoryId] (индекс, legacy, канонический id).
+  SafeScheduleEvent? _findScheduleEventForSlot(
+    SafeScheduleEvent ref,
+    int dayIndex,
+  ) {
+    if (dayIndex < 0 || dayIndex > 6) return null;
+    final categories = _data.depositCategories.isNotEmpty
+        ? _data.depositCategories
+        : defaultDepositCategories;
+    final refCat = resolveScheduleEventCategoryId(
+      categories,
+      rawCategoryId: ref.categoryId,
+      subcategoryTitle: ref.subcategoryTitle,
+    );
+    final refTitle = ref.subcategoryTitle.trim();
+    for (final e in _data.scheduleEvents) {
+      if (!e.dayIndices.contains(dayIndex)) continue;
+      final eCat = resolveScheduleEventCategoryId(
+        categories,
+        rawCategoryId: e.categoryId,
+        subcategoryTitle: e.subcategoryTitle,
+      );
+      if (eCat != refCat) continue;
+      if (e.subcategoryTitle.trim() != refTitle) continue;
+      if (e.hour != ref.hour || e.minute != ref.minute) continue;
+      if (e.rewardMH != ref.rewardMH) continue;
+      return e;
+    }
+    return null;
+  }
+
   Future<void> updateDashboard(SafeDashboardData data) async {
     _data = _reconcileDailyState(data);
     await _repository.save(_data);
@@ -269,11 +385,110 @@ class SafeProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Подтвердить запрос атлета: убрать из очереди и выложить контракт на рынок.
+  Future<bool> confirmContractRequest({
+    required int requestIndex,
+    required int targetCoins,
+  }) async {
+    final pending = _data.pendingContractRequests;
+    if (requestIndex < 0 || requestIndex >= pending.length) return false;
+    if (targetCoins < 1) return false;
+    final item = pending[requestIndex];
+    final nextPending = [...pending]..removeAt(requestIndex);
+    final goal = SmartContractGoal(
+      title: item.rewardName,
+      currentCoins: 0,
+      targetCoins: targetCoins,
+      imagePath: item.imagePath,
+      sportEmoji: item.sportEmoji,
+    );
+    final nextContracts = [..._data.smartContracts, goal];
+    _data = _data.copyWith(
+      pendingContractRequests: nextPending,
+      smartContracts: nextContracts,
+      contractsCount: nextContracts.length,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    return true;
+  }
+
+  /// Добавить новый запрос контракта от атлета для просмотра регулятором.
+  Future<void> addContractRequest({
+    required String rewardName,
+    String? imagePath,
+    String? sportEmoji,
+  }) async {
+    final trimmed = rewardName.trim();
+    if (trimmed.isEmpty) return;
+    final next = [
+      ..._data.pendingContractRequests,
+      ContractRequestItem(
+        rewardName: trimmed,
+        imagePath: imagePath,
+        sportEmoji: sportEmoji,
+        requestedAtIso: DateTime.now().toIso8601String(),
+      ),
+    ];
+    _data = _data.copyWith(pendingContractRequests: next);
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
   /// Полный сброс сейфа до дефолтных значений.
   Future<void> resetAllToDefaults() async {
+    await _deleteAllAuditProofStorage();
     await _repository.clearAll();
-    _data = const SafeDashboardData();
+    _data = SafeDashboardData();
     notifyListeners();
+  }
+
+  Future<void> _deleteProofFile(String? path) async {
+    if (path == null || path.isEmpty) return;
+    try {
+      final f = File(path);
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  static void _deleteProofFileSync(String? path) {
+    if (path == null || path.isEmpty) return;
+    try {
+      final f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
+  Future<String?> _persistProofPhotoCopy({
+    required String slotKey,
+    required String sourcePath,
+  }) async {
+    try {
+      final src = File(sourcePath);
+      if (!await src.exists()) return null;
+      final support = await getApplicationSupportDirectory();
+      final dir = Directory(join(support.path, 'schedule_audit_proofs'));
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final digest = sha256.convert(utf8.encode(slotKey)).toString();
+      final destPath = join(dir.path, '$digest.jpg');
+      await src.copy(destPath);
+      return destPath;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteAllAuditProofStorage() async {
+    for (final p in _data.scheduleSlotProofPhotoPaths.values) {
+      await _deleteProofFile(p);
+    }
+    try {
+      final support = await getApplicationSupportDirectory();
+      final dir = Directory(join(support.path, 'schedule_audit_proofs'));
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+    } catch (_) {}
   }
 
   static SafeDashboardData _reconcileDailyState(SafeDashboardData data) {
@@ -304,6 +519,82 @@ class SafeProvider with ChangeNotifier {
             b.lastTwoDayMissPenaltyAnchorDateIso;
   }
 
+  static bool _sameDashboardState(SafeDashboardData a, SafeDashboardData b) {
+    return jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+  }
+
+  static SafeDashboardData _normalizeScheduleData(SafeDashboardData data) {
+    final normalizedCategories = data.depositCategories.isNotEmpty
+        ? _normalizeDepositCategories(data.depositCategories)
+        : const <DepositCategory>[];
+    final categories = normalizedCategories.isNotEmpty
+        ? normalizedCategories
+        : defaultDepositCategories;
+    final normalizedEvents = _normalizeScheduleEvents(
+      data.scheduleEvents,
+      categories,
+    );
+    final validKeys = _validScheduleSlotKeys(normalizedEvents);
+    final prunedKeys = data.scheduleSlotPhotoUploadedKeys
+        .where(validKeys.contains)
+        .toList();
+    final prunedKeySet = prunedKeys.toSet();
+    for (final e in data.scheduleSlotProofPhotoPaths.entries) {
+      if (!prunedKeySet.contains(e.key)) {
+        _deleteProofFileSync(e.value);
+      }
+    }
+    final prunedPaths = <String, String>{};
+    for (final k in prunedKeys) {
+      final p = data.scheduleSlotProofPhotoPaths[k];
+      if (p != null) prunedPaths[k] = p;
+    }
+    return data.copyWith(
+      depositCategories: normalizedCategories,
+      scheduleEvents: normalizedEvents,
+      scheduleConfigured: normalizedEvents.isNotEmpty,
+      scheduleSlotPhotoUploadedKeys: prunedKeys,
+      scheduleSlotProofPhotoPaths: prunedPaths,
+      // Очередь аудита = ключи слотов с фото; счётчик не должен расходиться (миграция после багов).
+      pendingDepositsCount: prunedKeys.length,
+    );
+  }
+
+  static List<DepositCategory> _normalizeDepositCategories(
+    List<DepositCategory> categories,
+  ) {
+    return categories.map((c) {
+      final normalizedId = canonicalDepositCategoryIdForCategory(
+        rawCategoryId: c.id,
+        title: c.title,
+      );
+      return c.copyWith(id: normalizedId);
+    }).toList();
+  }
+
+  static List<SafeScheduleEvent> _normalizeScheduleEvents(
+    List<SafeScheduleEvent> events,
+    List<DepositCategory> categories,
+  ) {
+    return events.map((e) {
+      final normalizedDays =
+          e.dayIndices.where((d) => d >= 0 && d <= 6).toSet().toList()..sort();
+      final normalizedCategoryId = resolveScheduleEventCategoryId(
+        categories,
+        rawCategoryId: e.categoryId,
+        subcategoryTitle: e.subcategoryTitle,
+      );
+      return SafeScheduleEvent(
+        dayIndices: normalizedDays,
+        categoryId: normalizedCategoryId,
+        subcategoryTitle: e.subcategoryTitle.trim(),
+        hour: e.hour,
+        minute: e.minute,
+        rewardMH: e.rewardMH,
+      );
+    }).toList();
+  }
+
   static DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
   static int _daysBetween(DateTime from, DateTime to) {
     return to.difference(from).inDays;
@@ -325,5 +616,23 @@ class SafeProvider with ChangeNotifier {
     final m = dt.month.toString().padLeft(2, '0');
     final d = dt.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
+  }
+
+  void _appendAuditHistoryEntry({
+    required SafeScheduleEvent event,
+    required int dayIndex,
+    required AuditDecision decision,
+  }) {
+    final entry = AuditHistoryEntry(
+      categoryId: event.categoryId,
+      subcategoryTitle: event.subcategoryTitle,
+      dayIndex: dayIndex,
+      hour: event.hour,
+      minute: event.minute,
+      rewardMH: event.rewardMH,
+      decidedAtIso: DateTime.now().toIso8601String(),
+      decision: decision,
+    );
+    _data = _data.copyWith(auditHistory: [entry, ..._data.auditHistory]);
   }
 }

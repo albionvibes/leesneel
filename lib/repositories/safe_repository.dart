@@ -20,7 +20,7 @@ class SafeRepository {
 
   Future<SafeDashboardData> load() async {
     final prefs = await _storage;
-    SafeDashboardData data = const SafeDashboardData();
+    SafeDashboardData data = SafeDashboardData();
     final dashboardJson = prefs.getString(_keySafeDashboard);
     if (dashboardJson != null) {
       try {
