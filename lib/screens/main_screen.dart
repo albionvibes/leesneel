@@ -21,6 +21,8 @@ import 'new_contract_sheet.dart';
 import 'schedule_config_sheet.dart';
 import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
+import 'athlete_neil_academy_page.dart';
+import 'regulator_neil_academy_page.dart';
 
 /// Главный экран приложения — Рынок наград (показывается после онбординга).
 /// Индекс вкладки хранится в [BottomNavProvider].
@@ -62,7 +64,7 @@ class MainScreen extends StatelessWidget {
                         _HeaderChip(
                           icon: Icons.school_rounded,
                           label: 'Академия Нила',
-                          onTap: () {},
+                          onTap: () => _openNeilAcademy(context, profile),
                         ),
                         const Spacer(),
                         IconButton(
@@ -1228,9 +1230,8 @@ class MainScreen extends StatelessWidget {
     final e = row.event;
     final slotKey = e.scheduleSlotKey(row.dayIndex);
     final rawProof = safe.data.scheduleSlotProofPhotoPaths[slotKey];
-    final String? resolvedProof = (rawProof != null &&
-            rawProof.isNotEmpty &&
-            File(rawProof).existsSync())
+    final String? resolvedProof =
+        (rawProof != null && rawProof.isNotEmpty && File(rawProof).existsSync())
         ? rawProof
         : null;
     return GlassCard(
@@ -1339,7 +1340,10 @@ class MainScreen extends StatelessWidget {
       builder: (ctx) {
         return Dialog(
           backgroundColor: const Color(0xFF0D1016),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1351,13 +1355,16 @@ class MainScreen extends StatelessWidget {
                       child: Text(
                         'Подтверждение вклада',
                         style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -1647,6 +1654,22 @@ class MainScreen extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Данные сейфа сброшены до дефолтных.')),
+    );
+  }
+
+  void _openNeilAcademy(BuildContext context, UserProfile profile) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => profile.isAthlete
+            ? AthleteNeilAcademyPage(
+                displayName: profile.displayName,
+                companionId: profile.companionId,
+              )
+            : RegulatorNeilAcademyPage(
+                displayName: profile.displayName,
+                companionId: profile.companionId,
+              ),
+      ),
     );
   }
 }

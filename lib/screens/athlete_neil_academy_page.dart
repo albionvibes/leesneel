@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+
+import 'athlete_neil_academy_intro_page.dart';
+import 'athlete_neil_academy_pro_page.dart';
+import '../widgets/glass_card.dart';
+import '../widgets/leesneel_background.dart';
+import '../widgets/leesneel_content_inset.dart';
+
+/// Первая страница «Академии Нила» для атлета.
+class AthleteNeilAcademyPage extends StatelessWidget {
+  const AthleteNeilAcademyPage({
+    super.key,
+    required this.displayName,
+    required this.companionId,
+  });
+
+  final String displayName;
+  final String companionId;
+
+  static String companionAssetPath(String id) {
+    switch (id) {
+      case 'nilli':
+        return 'assets/img/companion_nilli.jpg';
+      case 'neil':
+      default:
+        return 'assets/img/companion_neil.jpg';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final green = theme.colorScheme.primary;
+    final athleteName = displayName.trim().isNotEmpty
+        ? displayName.trim()
+        : 'Чемпион';
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const LeesneelBackground(),
+          LeesneelContentInset(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D1016),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(8),
+                      ),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 18,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      Icons.school_rounded,
+                      size: 20,
+                      color: Colors.white.withOpacity(0.9),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Академия Нила',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                GlassCard(
+                  borderRadius: BorderRadius.circular(18),
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: Image.asset(
+                          companionAssetPath(companionId),
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => CircleAvatar(
+                            radius: 28,
+                            backgroundColor: green.withOpacity(0.2),
+                            child: Icon(
+                              Icons.school_rounded,
+                              color: green,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Привет, $athleteName! Здесь ты найдешь всё, что нужно знать о системе Leesneel. Я — Нил, и я тебе всё покажу!',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: Colors.white.withOpacity(0.9),
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _AcademyMenuCard(
+                  icon: Icons.menu_book_rounded,
+                  iconColor: green,
+                  title: 'Суть Leesneel за 60 секунд',
+                  subtitle: '4 слайда',
+                  onTap: () => _openEssenceSlides(context),
+                ),
+                const SizedBox(height: 12),
+                _AcademyMenuCard(
+                  icon: Icons.local_fire_department_rounded,
+                  iconColor: const Color(0xFF34D399),
+                  title: 'Стрик и рейтинг PRO',
+                  subtitle: '4 слайда',
+                  onTap: () => _openProSlides(context),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openEssenceSlides(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AthleteNeilAcademyIntroPage(companionId: companionId),
+      ),
+    );
+  }
+
+  void _openProSlides(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AthleteNeilAcademyProPage(companionId: companionId),
+      ),
+    );
+  }
+}
+
+class _AcademyMenuCard extends StatelessWidget {
+  const _AcademyMenuCard({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return GlassCard(
+      borderRadius: BorderRadius.circular(18),
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: iconColor.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 26),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withOpacity(0.55),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: Colors.white.withOpacity(0.6),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
