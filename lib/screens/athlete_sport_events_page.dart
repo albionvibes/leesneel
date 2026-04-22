@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/deposit_categories.dart';
+import '../models/safe_dashboard_data.dart';
 import '../providers/safe_provider.dart';
 import '../theme/leesneel_layout.dart';
 import '../widgets/glass_card.dart';
@@ -55,6 +56,13 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     final categories = data.depositCategories.isNotEmpty
         ? data.depositCategories
         : defaultDepositCategories;
+    final category = categories.cast<DepositCategory?>().firstWhere(
+      (c) => c?.id == widget.categoryId,
+      orElse: () => null,
+    );
+    final alwaysActiveSubs = category == null
+        ? const <DepositSubcategory>[]
+        : category.subcategories.where((s) => s.active).toList();
     final allRows = buildAthleteScheduleRows(data.scheduleEvents);
     final rows = allRows.where((r) {
       final resolvedCategoryId = resolveScheduleEventCategoryId(
@@ -68,11 +76,13 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     final rowsByCategory = _groupRowsByCategory(rows, categories);
     final selectedRowsByCategory = _selectedRowsByCategory(rowsByCategory);
 
-    final screenTitle =
-        championSafeDepositButtonLabelForId(categories, widget.categoryId);
-    final mascotHint = rows.isEmpty
-        ? 'В категории «$screenTitle» пока нет событий в графике. Попроси регулятора добавить слоты в расписание для этой категории.'
-        : 'Выбери событие, выполни его и отправь фото. После проверки получишь Монеты Нила.';
+    final screenTitle = championSafeDepositButtonLabelForId(
+      categories,
+      widget.categoryId,
+    );
+    final mascotHint = rows.isEmpty && alwaysActiveSubs.isEmpty
+        ? 'В категории «$screenTitle» пока нет вкладов. Попроси регулятора настроить стоимость вкладов или добавить слоты в расписание.'
+        : 'Базовые вклады доступны всегда, а слоты из календаря — только в выбранные дни. Выполни вклад и отправь фото на проверку.';
 
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,10 +96,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
               foregroundColor: Colors.white,
               padding: const EdgeInsets.all(8),
             ),
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 18,
-            ),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
             onPressed: () {
               if (widget.embedded) {
                 widget.onEmbeddedBack?.call();
@@ -117,20 +124,14 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(36),
                 child: Image.asset(
-                  AthleteSportEventsPage.companionAssetPath(
-                    widget.companionId,
-                  ),
+                  AthleteSportEventsPage.companionAssetPath(widget.companionId),
                   width: 72,
                   height: 72,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => CircleAvatar(
                     radius: 36,
                     backgroundColor: accent.withOpacity(0.2),
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: accent,
-                      size: 36,
-                    ),
+                    child: Icon(Icons.person_rounded, color: accent, size: 36),
                   ),
                 ),
               ),
@@ -160,14 +161,14 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
         ],
         const SizedBox(height: 10),
         Expanded(
-          child: rows.isEmpty
+          child: rows.isEmpty && alwaysActiveSubs.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: LeesneelLayout.gutter,
                     ),
                     child: Text(
-                      'В этой категории пока нет слотов',
+                      'В этой категории пока нет активных вкладов',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: Colors.white.withOpacity(0.45),
@@ -177,13 +178,26 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                 )
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
-                  children: _buildCategorySections(
-                    context: context,
-                    categories: categories,
-                    rowsByCategory: selectedRowsByCategory,
-                    uploadedSlotKeys: uploadedSlotKeys,
-                    accent: accent,
-                  ),
+                  children: [
+                    if (alwaysActiveSubs.isNotEmpty) ...[
+                      _buildAlwaysActiveSection(
+                        context: context,
+                        categories: categories,
+                        subs: alwaysActiveSubs,
+                        uploadedSlotKeys: uploadedSlotKeys,
+                        accent: accent,
+                      ),
+                      if (selectedRowsByCategory.isNotEmpty)
+                        const SizedBox(height: 10),
+                    ],
+                    ..._buildCategorySections(
+                      context: context,
+                      categories: categories,
+                      rowsByCategory: selectedRowsByCategory,
+                      uploadedSlotKeys: uploadedSlotKeys,
+                      accent: accent,
+                    ),
+                  ],
                 ),
         ),
       ],
@@ -199,9 +213,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
         fit: StackFit.expand,
         children: [
           const LeesneelBackground(),
-          LeesneelContentInset(
-            child: column,
-          ),
+          LeesneelContentInset(child: column),
         ],
       ),
     );
@@ -235,7 +247,20 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     required Color accent,
   }) {
     final theme = Theme.of(context);
+    if (rowsByCategory.isEmpty) return const [];
     final sections = <Widget>[];
+    sections.add(
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          'По календарю',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: Colors.white.withOpacity(0.85),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
     final entries = rowsByCategory.entries.toList();
     for (var sectionIndex = 0; sectionIndex < entries.length; sectionIndex++) {
       final entry = entries[sectionIndex];
@@ -373,6 +398,108 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
       }
     }
     return sections;
+  }
+
+  Widget _buildAlwaysActiveSection({
+    required BuildContext context,
+    required List<DepositCategory> categories,
+    required List<DepositSubcategory> subs,
+    required Set<String> uploadedSlotKeys,
+    required Color accent,
+  }) {
+    final theme = Theme.of(context);
+    final todayDayIndex = (DateTime.now().weekday - 1).clamp(0, 6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Всегда активно',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: Colors.white.withOpacity(0.9),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...subs.map((sub) {
+          final row = (
+            event: SafeScheduleEvent(
+              dayIndices: [todayDayIndex],
+              categoryId: widget.categoryId,
+              subcategoryTitle: sub.title,
+              hour: 0,
+              minute: 0,
+              rewardMH: sub.costMH,
+            ),
+            dayIndex: todayDayIndex,
+          );
+          final uploaded = uploadedSlotKeys.contains(
+            row.event.scheduleSlotKey(row.dayIndex),
+          );
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: Colors.white.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: uploaded
+                    ? null
+                    : () => showAthleteSportContributionConfirmSheet(
+                        context,
+                        row: row,
+                        categories: categories,
+                        onContributionConfirmed: () {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (!context.mounted) return;
+                            showContributionSuccessCelebration(
+                              context,
+                              companionAssetPath:
+                                  AthleteSportEventsPage.companionAssetPath(
+                                    widget.companionId,
+                                  ),
+                            );
+                          });
+                        },
+                      ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          sub.title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _EventStatePill(uploaded: uploaded),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${sub.costMH} МН',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: accent.withOpacity(0.95),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
   }
 
   Map<String, List<AthleteScheduleRow>> _selectedRowsByCategory(

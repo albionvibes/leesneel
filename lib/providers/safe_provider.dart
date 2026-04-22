@@ -156,7 +156,9 @@ class SafeProvider with ChangeNotifier {
     for (final k in dropped) {
       await _deleteProofFile(_data.scheduleSlotProofPhotoPaths[k]);
     }
-    final nextPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths);
+    final nextPaths = Map<String, String>.from(
+      _data.scheduleSlotProofPhotoPaths,
+    );
     for (final k in dropped) {
       nextPaths.remove(k);
     }
@@ -188,8 +190,9 @@ class SafeProvider with ChangeNotifier {
     int dayIndex, {
     required String proofImagePath,
   }) async {
-    final stored = _findScheduleEventForSlot(event, dayIndex);
-    if (stored == null) return false;
+    final stored =
+        _findScheduleEventForSlot(event, dayIndex) ??
+        _buildAdHocSlotEvent(event, dayIndex);
     final key = stored.scheduleSlotKey(dayIndex);
     if (_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
     final dest = await _persistProofPhotoCopy(
@@ -197,8 +200,9 @@ class SafeProvider with ChangeNotifier {
       sourcePath: proofImagePath,
     );
     if (dest == null) return false;
-    final nextPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
-      ..[key] = dest;
+    final nextPaths = Map<String, String>.from(
+      _data.scheduleSlotProofPhotoPaths,
+    )..[key] = dest;
     _data = _data.copyWith(
       scheduleSlotPhotoUploadedKeys: [
         ..._data.scheduleSlotPhotoUploadedKeys,
@@ -217,14 +221,16 @@ class SafeProvider with ChangeNotifier {
     SafeScheduleEvent event,
     int dayIndex,
   ) async {
-    final stored = _findScheduleEventForSlot(event, dayIndex);
-    if (stored == null) return null;
+    final stored =
+        _findScheduleEventForSlot(event, dayIndex) ??
+        _buildAdHocSlotEvent(event, dayIndex);
     final key = stored.scheduleSlotKey(dayIndex);
     if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return null;
     final proofPath = _data.scheduleSlotProofPhotoPaths[key];
     await _deleteProofFile(proofPath);
-    final photoPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
-      ..remove(key);
+    final photoPaths = Map<String, String>.from(
+      _data.scheduleSlotProofPhotoPaths,
+    )..remove(key);
     final remaining = [..._data.scheduleSlotPhotoUploadedKeys]..remove(key);
     _data = _data.copyWith(
       scheduleSlotPhotoUploadedKeys: remaining,
@@ -247,14 +253,16 @@ class SafeProvider with ChangeNotifier {
     SafeScheduleEvent event,
     int dayIndex,
   ) async {
-    final stored = _findScheduleEventForSlot(event, dayIndex);
-    if (stored == null) return false;
+    final stored =
+        _findScheduleEventForSlot(event, dayIndex) ??
+        _buildAdHocSlotEvent(event, dayIndex);
     final key = stored.scheduleSlotKey(dayIndex);
     if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
     final proofPath = _data.scheduleSlotProofPhotoPaths[key];
     await _deleteProofFile(proofPath);
-    final photoPaths = Map<String, String>.from(_data.scheduleSlotProofPhotoPaths)
-      ..remove(key);
+    final photoPaths = Map<String, String>.from(
+      _data.scheduleSlotProofPhotoPaths,
+    )..remove(key);
     final remaining = [..._data.scheduleSlotPhotoUploadedKeys]..remove(key);
     _data = _data.copyWith(
       scheduleSlotPhotoUploadedKeys: remaining,
@@ -342,6 +350,25 @@ class SafeProvider with ChangeNotifier {
       return e;
     }
     return null;
+  }
+
+  SafeScheduleEvent _buildAdHocSlotEvent(SafeScheduleEvent ref, int dayIndex) {
+    final categories = _data.depositCategories.isNotEmpty
+        ? _data.depositCategories
+        : defaultDepositCategories;
+    final categoryId = resolveScheduleEventCategoryId(
+      categories,
+      rawCategoryId: ref.categoryId,
+      subcategoryTitle: ref.subcategoryTitle,
+    );
+    return SafeScheduleEvent(
+      dayIndices: [dayIndex],
+      categoryId: categoryId,
+      subcategoryTitle: ref.subcategoryTitle.trim(),
+      hour: ref.hour,
+      minute: ref.minute,
+      rewardMH: ref.rewardMH,
+    );
   }
 
   Future<void> updateDashboard(SafeDashboardData data) async {

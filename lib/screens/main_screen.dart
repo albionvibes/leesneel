@@ -1486,13 +1486,20 @@ class MainScreen extends StatelessWidget {
     Set<String> uploadedSet,
   ) {
     final rows = <({SafeScheduleEvent event, int dayIndex})>[];
+    final knownKeys = <String>{};
     for (final e in data.scheduleEvents) {
       for (final dayIndex in e.dayIndices) {
         final key = e.scheduleSlotKey(dayIndex);
         if (uploadedSet.contains(key)) {
+          knownKeys.add(key);
           rows.add((event: e, dayIndex: dayIndex));
         }
       }
+    }
+    for (final key in uploadedSet) {
+      if (knownKeys.contains(key)) continue;
+      final row = _rowFromScheduleSlotKey(key);
+      if (row != null) rows.add(row);
     }
     rows.sort((a, b) {
       final byDay = a.dayIndex.compareTo(b.dayIndex);
@@ -1502,6 +1509,30 @@ class MainScreen extends StatelessWidget {
       return aMin.compareTo(bMin);
     });
     return rows;
+  }
+
+  ({SafeScheduleEvent event, int dayIndex})? _rowFromScheduleSlotKey(
+    String slotKey,
+  ) {
+    final parts = slotKey.split('\x1f');
+    if (parts.length != 6) return null;
+    final hour = int.tryParse(parts[2]);
+    final minute = int.tryParse(parts[3]);
+    final reward = int.tryParse(parts[4]);
+    final dayIndex = int.tryParse(parts[5]);
+    if (hour == null || minute == null || reward == null || dayIndex == null) {
+      return null;
+    }
+    if (dayIndex < 0 || dayIndex > 6) return null;
+    final event = SafeScheduleEvent(
+      dayIndices: [dayIndex],
+      categoryId: parts[0],
+      subcategoryTitle: parts[1],
+      hour: hour,
+      minute: minute,
+      rewardMH: reward,
+    );
+    return (event: event, dayIndex: dayIndex);
   }
 
   Future<void> _onApproveContribution(
