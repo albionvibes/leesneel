@@ -35,6 +35,9 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
 
     final isContinueEnabled =
         _selectedCompanionId != null && _nameController.text.trim().isNotEmpty;
+    final nameQuestion = _selectedCompanionId == 'nilli'
+        ? 'Как тебя зовут, чемпионка?'
+        : 'Как тебя зовут, чемпион?';
 
     return Scaffold(
       body: LeesneelContentInset(
@@ -115,7 +118,7 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Как тебя зовут, чемпион?',
+                  nameQuestion,
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
