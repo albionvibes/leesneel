@@ -113,7 +113,13 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     );
     final mascotHint = rows.isEmpty && alwaysActiveSubs.isEmpty
         ? 'В категории «$screenTitle» пока нет вкладов. Попроси регулятора настроить стоимость вкладов или добавить слоты в расписание.'
-        : 'Регулятор (родитель) разрешил тебе зарабатывать Монеты Нила за вклад твоих спортивных усилий. Спорт делает тебя капитальным красавчиком и качает твой личный капитал!';
+        : widget.categoryId == 'champion_behavior'
+            ? 'Регулятор открыл доступ к начислению Монет Нила за соблюдение Кодекса Чемпиона. Вовремя лечь в кровать и выбрать правильную еду — это выбор реального тигра, который метит в профи 💪🐯.'
+            : widget.categoryId == 'sports_iq'
+                ? 'Мощный интеллект — твой главный чит-код. Владей информацией и наполняй свой Сейф монетами за острый ум! Просто царь во дворца, который забирает свое за счет четкой логики и знаний'
+                : widget.categoryId == 'special_project'
+                    ? 'Спецпроект - это твоя прибыль из воздуха! Наведи порядок в норе, разнеси домашку и помоги команде (семье). Будь машиной, которая конвертирует суету в капитал!'
+                    : 'Регулятор (родитель) разрешил тебе зарабатывать Монеты Нила за вклад твоих спортивных усилий. Спорт делает тебя капитальным красавчиком и качает твой личный капитал!';
 
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,18 +287,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     final todayIso = _todayIso();
     if (rowsByCategory.isEmpty) return const [];
     final sections = <Widget>[];
-    sections.add(
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          'По календарю',
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: Colors.white.withOpacity(0.85),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
     final entries = rowsByCategory.entries.toList();
     for (var sectionIndex = 0; sectionIndex < entries.length; sectionIndex++) {
       final entry = entries[sectionIndex];
