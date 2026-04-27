@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/onboarding_data.dart';
+import '../models/user_profile.dart';
 import '../widgets/leesneel_content_inset.dart';
 import '../widgets/dots_indicator.dart';
 import 'system_activated_page.dart';
@@ -55,6 +56,9 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final green = theme.colorScheme.primary;
+    final sportTitle = widget.data.role == AppRole.regulator
+        ? 'Основной вид спорта твоего Чемпиона'
+        : 'Твой основной вид спорта';
 
     return Scaffold(
       body: LeesneelContentInset(
@@ -88,7 +92,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Твой основной вид спорта',
+              sportTitle,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.64),
                 fontWeight: FontWeight.w400,
@@ -135,7 +139,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
                         ),
                         textInputAction: TextInputAction.done,
                         decoration: InputDecoration(
-                          hintText: 'Введи вид спорта',
+                          hintText: 'Вид спорта',
                           hintStyle: TextStyle(
                             color: Colors.white.withOpacity(0.4),
                           ),

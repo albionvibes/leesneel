@@ -317,6 +317,7 @@ class AuditHistoryEntry {
     required this.hour,
     required this.minute,
     required this.rewardMH,
+    this.submittedAtIso,
     required this.decidedAtIso,
     required this.decision,
   });
@@ -327,6 +328,7 @@ class AuditHistoryEntry {
   final int hour;
   final int minute;
   final int rewardMH;
+  final String? submittedAtIso;
   final String decidedAtIso;
   final AuditDecision decision;
 
@@ -337,6 +339,7 @@ class AuditHistoryEntry {
     'hour': hour,
     'minute': minute,
     'rewardMH': rewardMH,
+    'submittedAtIso': submittedAtIso,
     'decidedAtIso': decidedAtIso,
     'decision': decision.name,
   };
@@ -353,6 +356,7 @@ class AuditHistoryEntry {
       hour: (json['hour'] as num?)?.toInt() ?? 0,
       minute: (json['minute'] as num?)?.toInt() ?? 0,
       rewardMH: (json['rewardMH'] as num?)?.toInt() ?? 0,
+      submittedAtIso: json['submittedAtIso'] as String?,
       decidedAtIso: json['decidedAtIso'] as String? ?? '',
       decision: decision,
     );

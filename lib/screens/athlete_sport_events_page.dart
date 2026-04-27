@@ -47,6 +47,36 @@ class AthleteSportEventsPage extends StatefulWidget {
 class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
   String? _selectedCategoryId;
 
+  static final RegExp _isoDayPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  static String _todayIso() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static bool _isPendingForToday(
+    Set<String> pendingKeys,
+    String slotBaseKey,
+    String todayIso,
+  ) {
+    for (final key in pendingKeys) {
+      if (key == slotBaseKey) return true;
+      if (!key.startsWith('$slotBaseKey\x1f')) continue;
+      final suffix = key.substring(slotBaseKey.length + 1);
+      if (_isoDayPattern.hasMatch(suffix) && suffix == todayIso) return true;
+      final micros = int.tryParse(suffix);
+      if (micros == null) continue;
+      final submittedAt = DateTime.fromMicrosecondsSinceEpoch(micros);
+      final submittedIso =
+          '${submittedAt.year.toString().padLeft(4, '0')}-${submittedAt.month.toString().padLeft(2, '0')}-${submittedAt.day.toString().padLeft(2, '0')}';
+      if (submittedIso == todayIso) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -73,6 +103,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
       return resolvedCategoryId == widget.categoryId;
     }).toList();
     final uploadedSlotKeys = data.scheduleSlotPhotoUploadedKeys.toSet();
+    final todayIso = _todayIso();
     final rowsByCategory = _groupRowsByCategory(rows, categories);
     final selectedRowsByCategory = _selectedRowsByCategory(rowsByCategory);
 
@@ -82,7 +113,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     );
     final mascotHint = rows.isEmpty && alwaysActiveSubs.isEmpty
         ? 'В категории «$screenTitle» пока нет вкладов. Попроси регулятора настроить стоимость вкладов или добавить слоты в расписание.'
-        : 'Базовые вклады доступны всегда, а слоты из календаря — только в выбранные дни. Выполни вклад и отправь фото на проверку.';
+        : 'Регулятор (родитель) разрешил тебе зарабатывать Монеты Нила за вклад твоих спортивных усилий. Спорт делает тебя капитальным красавчиком и качает твой личный капитал!';
 
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,17 +210,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    if (alwaysActiveSubs.isNotEmpty) ...[
-                      _buildAlwaysActiveSection(
-                        context: context,
-                        categories: categories,
-                        subs: alwaysActiveSubs,
-                        uploadedSlotKeys: uploadedSlotKeys,
-                        accent: accent,
-                      ),
-                      if (selectedRowsByCategory.isNotEmpty)
-                        const SizedBox(height: 10),
-                    ],
                     ..._buildCategorySections(
                       context: context,
                       categories: categories,
@@ -197,6 +217,17 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                       uploadedSlotKeys: uploadedSlotKeys,
                       accent: accent,
                     ),
+                    if (alwaysActiveSubs.isNotEmpty) ...[
+                      if (selectedRowsByCategory.isNotEmpty)
+                        const SizedBox(height: 10),
+                      _buildAlwaysActiveSection(
+                        context: context,
+                        categories: categories,
+                        subs: alwaysActiveSubs,
+                        uploadedSlotKeys: uploadedSlotKeys,
+                        accent: accent,
+                      ),
+                    ],
                   ],
                 ),
         ),
@@ -247,6 +278,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
     required Color accent,
   }) {
     final theme = Theme.of(context);
+    final todayIso = _todayIso();
     if (rowsByCategory.isEmpty) return const [];
     final sections = <Widget>[];
     sections.add(
@@ -306,9 +338,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
 
       for (final row in categoryRows) {
         final e = row.event;
-        final uploaded = uploadedSlotKeys.contains(
-          e.scheduleSlotKey(row.dayIndex),
-        );
         sections.add(
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -317,32 +346,29 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: uploaded
-                    ? null
-                    : () => showAthleteSportContributionConfirmSheet(
+                onTap: () => showAthleteSportContributionConfirmSheet(
+                  context,
+                  row: row,
+                  categories: categories,
+                  onContributionConfirmed: () {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!context.mounted) return;
+                      showContributionSuccessCelebration(
                         context,
-                        row: row,
-                        categories: categories,
-                        onContributionConfirmed: () {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!context.mounted) return;
-                            showContributionSuccessCelebration(
-                              context,
-                              companionAssetPath:
-                                  AthleteSportEventsPage.companionAssetPath(
-                                    widget.companionId,
-                                  ),
-                            );
-                          });
-                        },
-                      ),
+                        companionAssetPath: AthleteSportEventsPage.companionAssetPath(
+                          widget.companionId,
+                        ),
+                      );
+                    });
+                  },
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Column(
@@ -370,19 +396,34 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _EventStatePill(uploaded: uploaded),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${e.rewardMH} МН',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: accent.withOpacity(0.95),
-                              fontWeight: FontWeight.w700,
+                      const _EventStatePill(),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 98,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'Потенциальная\nнаграда',
+                              maxLines: 2,
+                              textAlign: TextAlign.right,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white.withOpacity(0.6),
+                                fontWeight: FontWeight.w500,
+                                height: 1.1,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              '${e.rewardMH} МН',
+                              textAlign: TextAlign.right,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: accent.withOpacity(0.95),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -409,17 +450,10 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
   }) {
     final theme = Theme.of(context);
     final todayDayIndex = (DateTime.now().weekday - 1).clamp(0, 6);
+    final todayIso = _todayIso();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Всегда активно',
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: Colors.white.withOpacity(0.9),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
         ...subs.map((sub) {
           final row = (
             event: SafeScheduleEvent(
@@ -432,9 +466,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
             ),
             dayIndex: todayDayIndex,
           );
-          final uploaded = uploadedSlotKeys.contains(
-            row.event.scheduleSlotKey(row.dayIndex),
-          );
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
@@ -442,25 +473,22 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: uploaded
-                    ? null
-                    : () => showAthleteSportContributionConfirmSheet(
+                onTap: () => showAthleteSportContributionConfirmSheet(
+                  context,
+                  row: row,
+                  categories: categories,
+                  onContributionConfirmed: () {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!context.mounted) return;
+                      showContributionSuccessCelebration(
                         context,
-                        row: row,
-                        categories: categories,
-                        onContributionConfirmed: () {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!context.mounted) return;
-                            showContributionSuccessCelebration(
-                              context,
-                              companionAssetPath:
-                                  AthleteSportEventsPage.companionAssetPath(
-                                    widget.companionId,
-                                  ),
-                            );
-                          });
-                        },
-                      ),
+                        companionAssetPath: AthleteSportEventsPage.companionAssetPath(
+                          widget.companionId,
+                        ),
+                      );
+                    });
+                  },
+                ),
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
@@ -475,6 +503,8 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                       Expanded(
                         child: Text(
                           sub.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -482,13 +512,33 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _EventStatePill(uploaded: uploaded),
-                      const SizedBox(width: 10),
-                      Text(
-                        '${sub.costMH} МН',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: accent.withOpacity(0.95),
-                          fontWeight: FontWeight.w700,
+                      const _EventStatePill(),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 98,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'Потенциальная\nнаграда',
+                              maxLines: 2,
+                              textAlign: TextAlign.right,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white.withOpacity(0.6),
+                                fontWeight: FontWeight.w500,
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${sub.costMH} МН',
+                              textAlign: TextAlign.right,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: accent.withOpacity(0.95),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -570,15 +620,13 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
 }
 
 class _EventStatePill extends StatelessWidget {
-  const _EventStatePill({required this.uploaded});
-
-  final bool uploaded;
+  const _EventStatePill();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = uploaded ? const Color(0xFFFBBF24) : const Color(0xFF60A5FA);
-    final bg = uploaded ? const Color(0xFF3A2F18) : const Color(0xFF11253C);
+    const color = Color(0xFF60A5FA);
+    const bg = Color(0xFF11253C);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -587,7 +635,7 @@ class _EventStatePill extends StatelessWidget {
         border: Border.all(color: color.withOpacity(0.5)),
       ),
       child: Text(
-        uploaded ? 'На аудите' : 'Подтвердить',
+        'Сделать вклад',
         style: theme.textTheme.labelSmall?.copyWith(
           color: color,
           fontWeight: FontWeight.w600,

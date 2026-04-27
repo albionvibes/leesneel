@@ -35,9 +35,7 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
 
     final isContinueEnabled =
         _selectedCompanionId != null && _nameController.text.trim().isNotEmpty;
-    final nameQuestion = _selectedCompanionId == 'nilli'
-        ? 'Как тебя зовут, чемпионка?'
-        : 'Как тебя зовут, чемпион?';
+    const nameQuestion = 'Как зовут родителя Чемпиона?';
 
     return Scaffold(
       body: LeesneelContentInset(
@@ -134,7 +132,7 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Имя чемпиона',
+                  hintText: 'Имя родителя',
                   hintStyle: TextStyle(
                     color: Colors.white.withOpacity(0.4),
                   ),

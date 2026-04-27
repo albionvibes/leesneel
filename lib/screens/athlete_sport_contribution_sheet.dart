@@ -570,43 +570,6 @@ class _SportContributionConfirmBodyState
             ),
             const SizedBox(height: 8),
             Text(
-              'Событие',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: Colors.white.withOpacity(0.5),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _event.subcategoryTitle,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${depositCategoryTitle(widget.categories, _event.categoryId)} · ${kAthleteScheduleDayLabels[widget.row.dayIndex]} · ${formatAthleteScheduleTime(_event.hour, _event.minute)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withOpacity(0.55),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
               'Подтверждение вклада',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: Colors.white.withOpacity(0.5),

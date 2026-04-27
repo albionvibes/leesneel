@@ -764,6 +764,7 @@ class MainScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _marketContractThumbnail(contract),
           const SizedBox(width: 12),
@@ -791,21 +792,45 @@ class MainScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (isAthlete) ...[
-            const SizedBox(width: 12),
-            FilledButton(
-              onPressed: () => _onBuyContract(
-                context,
-                contractIndex: contractIndex,
-                safe: safe,
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Удалить контракт',
+                onPressed: () => _onRemoveContract(
+                  context,
+                  safe: safe,
+                  contractIndex: contractIndex,
+                  contractTitle: contract.title,
+                ),
+                icon: const Icon(Icons.close_rounded, size: 20),
+                color: Colors.white.withOpacity(0.8),
+                visualDensity: VisualDensity.compact,
+                splashRadius: 18,
               ),
-              style: FilledButton.styleFrom(
-                backgroundColor: green,
-                foregroundColor: Colors.black,
-              ),
-              child: const Text('Получить награду'),
-            ),
-          ],
+              if (isAthlete) ...[
+                const SizedBox(height: 6),
+                FilledButton(
+                  onPressed: () => _onBuyContract(
+                    context,
+                    contractIndex: contractIndex,
+                    safe: safe,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.black,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text('Получить награду'),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -819,7 +844,10 @@ class MainScreen extends StatelessWidget {
   ) {
     final safe = context.watch<SafeProvider>();
     final data = safe.data;
-    final uploadedSet = data.scheduleSlotPhotoUploadedKeys.toSet();
+    final uploadedSet = <String>{
+      ...data.scheduleSlotPhotoUploadedKeys,
+      ...data.scheduleSlotProofPhotoPaths.keys,
+    };
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
     final approvedHistory = data.auditHistory
         .where((entry) => entry.decision == AuditDecision.approved)
@@ -931,7 +959,7 @@ class MainScreen extends StatelessWidget {
             Text(
               isRegulator
                   ? 'Когда атлет отправит подтверждение, контракт появится здесь.'
-                  : 'Отправь фото выполнения в календаре, и контракт попадёт на аудит.',
+                  : 'Запроси у регулятора возможность делать вклады и зарабатывать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.6),
@@ -986,7 +1014,7 @@ class MainScreen extends StatelessWidget {
             Text(
               isRegulator
                   ? 'Подтвержденные контракты будут сохраняться здесь.'
-                  : 'После подтверждения регулятором вклад появится в истории.',
+                  : 'Запроси у регулятора возможность делать вклады и зарабатывать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.6),
@@ -1229,7 +1257,15 @@ class MainScreen extends StatelessWidget {
   }) {
     final e = row.event;
     final slotKey = e.scheduleSlotKey(row.dayIndex);
-    final rawProof = safe.data.scheduleSlotProofPhotoPaths[slotKey];
+    String? rawProof = safe.data.scheduleSlotProofPhotoPaths[slotKey];
+    if (rawProof == null || rawProof.isEmpty) {
+      for (final entry in safe.data.scheduleSlotProofPhotoPaths.entries) {
+        if (entry.key == slotKey || entry.key.startsWith('$slotKey\x1f')) {
+          rawProof = entry.value;
+          break;
+        }
+      }
+    }
     final String? resolvedProof =
         (rawProof != null && rawProof.isNotEmpty && File(rawProof).existsSync())
         ? rawProof
@@ -1434,6 +1470,16 @@ class MainScreen extends StatelessWidget {
                     color: Colors.white.withOpacity(0.55),
                   ),
                 ),
+                if (entry.submittedAtIso != null &&
+                    entry.submittedAtIso!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Отправлено: ${_requestDateLabel(entry.submittedAtIso!)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withOpacity(0.5),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1486,18 +1532,7 @@ class MainScreen extends StatelessWidget {
     Set<String> uploadedSet,
   ) {
     final rows = <({SafeScheduleEvent event, int dayIndex})>[];
-    final knownKeys = <String>{};
-    for (final e in data.scheduleEvents) {
-      for (final dayIndex in e.dayIndices) {
-        final key = e.scheduleSlotKey(dayIndex);
-        if (uploadedSet.contains(key)) {
-          knownKeys.add(key);
-          rows.add((event: e, dayIndex: dayIndex));
-        }
-      }
-    }
     for (final key in uploadedSet) {
-      if (knownKeys.contains(key)) continue;
       final row = _rowFromScheduleSlotKey(key);
       if (row != null) rows.add(row);
     }
@@ -1515,7 +1550,7 @@ class MainScreen extends StatelessWidget {
     String slotKey,
   ) {
     final parts = slotKey.split('\x1f');
-    if (parts.length != 6) return null;
+    if (parts.length < 6) return null;
     final hour = int.tryParse(parts[2]);
     final minute = int.tryParse(parts[3]);
     final reward = int.tryParse(parts[4]);
@@ -1626,6 +1661,48 @@ class MainScreen extends StatelessWidget {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Награда получена! Потрачено $spent МН.')),
+    );
+  }
+
+  Future<void> _onRemoveContract(
+    BuildContext context, {
+    required SafeProvider safe,
+    required int contractIndex,
+    required String contractTitle,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF0D1016),
+        title: const Text(
+          'Удалить контракт?',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: Text(
+          'Контракт «$contractTitle» будет удален с рынка. Это действие нельзя отменить.',
+          style: TextStyle(color: Colors.white.withOpacity(0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final removed = await safe.removeMarketContractAt(contractIndex);
+    if (!context.mounted || !removed) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Контракт удален с рынка.')),
     );
   }
 

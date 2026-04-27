@@ -100,8 +100,10 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
     SafeScheduleEvent event,
     int dayIndex,
   ) {
-    final uploaded =
-        widget.photoUploadedSlotKeys.contains(event.scheduleSlotKey(dayIndex));
+    final slotKey = event.scheduleSlotKey(dayIndex);
+    final uploaded = widget.photoUploadedSlotKeys.any(
+      (key) => key == slotKey || key.startsWith('$slotKey\x1f'),
+    );
     if (uploaded) {
       return (
         label: 'Фото загружено',

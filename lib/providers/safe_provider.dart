@@ -103,6 +103,19 @@ class SafeProvider with ChangeNotifier {
     return discounted;
   }
 
+  /// Удалить контракт с рынка без покупки (доступно атлету и регулятору).
+  /// Возвращает `true`, если контракт успешно удален.
+  Future<bool> removeMarketContractAt(int index) async {
+    final normalized = _reconcileDailyState(_data);
+    final list = normalized.smartContracts;
+    if (index < 0 || index >= list.length) return false;
+    final next = [...list]..removeAt(index);
+    _data = normalized.copyWith(smartContracts: next, contractsCount: next.length);
+    await _repository.save(_data);
+    notifyListeners();
+    return true;
+  }
+
   int effectiveMarketCost(int baseCostNc, {SafeDashboardData? data}) {
     final source = data ?? _data;
     final discountMultiplier = source.proPercent >= 0.8 ? 0.75 : 1.0;
@@ -149,9 +162,13 @@ class SafeProvider with ChangeNotifier {
     final normalizedEvents = _normalizeScheduleEvents(events, categories);
     final validKeys = _validScheduleSlotKeys(normalizedEvents);
     final oldKeys = _data.scheduleSlotPhotoUploadedKeys.toSet();
-    final pruned = _data.scheduleSlotPhotoUploadedKeys
-        .where(validKeys.contains)
-        .toList();
+    final pruned = _data.scheduleSlotPhotoUploadedKeys.where((key) {
+      return _isValidPendingSlotKey(
+        pendingKey: key,
+        validScheduleKeys: validKeys,
+        categories: categories,
+      );
+    }).toList();
     final dropped = oldKeys.difference(pruned.toSet());
     for (final k in dropped) {
       await _deleteProofFile(_data.scheduleSlotProofPhotoPaths[k]);
@@ -182,6 +199,83 @@ class SafeProvider with ChangeNotifier {
     return out;
   }
 
+  String? _firstPendingKeyForSlot(String slotBaseKey) {
+    for (final pendingKey in _data.scheduleSlotPhotoUploadedKeys) {
+      if (_pendingKeyMatchesSlot(pendingKey, slotBaseKey)) return pendingKey;
+    }
+    return null;
+  }
+
+  static String _buildPendingSlotKey(String slotBaseKey, DateTime submittedAt) {
+    return '$slotBaseKey\x1f${submittedAt.microsecondsSinceEpoch}';
+  }
+
+  static bool _pendingKeyMatchesSlot(String pendingKey, String slotBaseKey) {
+    return pendingKey == slotBaseKey ||
+        _baseScheduleSlotKeyFromPendingKey(pendingKey) == slotBaseKey;
+  }
+
+  static String _baseScheduleSlotKeyFromPendingKey(String pendingKey) {
+    final parts = pendingKey.split('\x1f');
+    if (parts.length < 7) return pendingKey;
+    if (_isoDayPattern.hasMatch(parts.last) ||
+        int.tryParse(parts.last) != null) {
+      return parts.sublist(0, parts.length - 1).join('\x1f');
+    }
+    return pendingKey;
+  }
+
+  static bool _isValidPendingSlotKey({
+    required String pendingKey,
+    required Set<String> validScheduleKeys,
+    required List<DepositCategory> categories,
+  }) {
+    final baseKey = _baseScheduleSlotKeyFromPendingKey(pendingKey);
+    if (validScheduleKeys.contains(baseKey)) return true;
+    return _isAlwaysActiveSubcategorySlotKey(baseKey, categories);
+  }
+
+  static bool _isAlwaysActiveSubcategorySlotKey(
+    String slotBaseKey,
+    List<DepositCategory> categories,
+  ) {
+    final parts = slotBaseKey.split('\x1f');
+    if (parts.length != 6) return false;
+    final categoryId = resolveScheduleEventCategoryId(
+      categories,
+      rawCategoryId: parts[0],
+      subcategoryTitle: parts[1],
+    );
+    final hour = int.tryParse(parts[2]);
+    final minute = int.tryParse(parts[3]);
+    final reward = int.tryParse(parts[4]);
+    final day = int.tryParse(parts[5]);
+    if (hour != 0 || minute != 0 || reward == null || day == null) return false;
+    if (day < 0 || day > 6) return false;
+    for (final category in categories) {
+      if (category.id != categoryId) continue;
+      return category.subcategories.any(
+        (sub) =>
+            sub.active &&
+            sub.title.trim() == parts[1].trim() &&
+            sub.costMH == reward,
+      );
+    }
+    return false;
+  }
+
+  static String? _submittedAtIsoFromPendingKey(String pendingKey) {
+    final parts = pendingKey.split('\x1f');
+    if (parts.length < 7) return null;
+    final suffix = parts.last;
+    if (_isoDayPattern.hasMatch(suffix)) return suffix;
+    final micros = int.tryParse(suffix);
+    if (micros == null) return null;
+    return DateTime.fromMicrosecondsSinceEpoch(micros).toIso8601String();
+  }
+
+  static final RegExp _isoDayPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
   /// Атлет отправил фото по слоту — регулятор видит слот в аудите.
   /// [proofImagePath] — выбранный файл; копируется в каталог приложения, путь хранится до решения аудита.
   /// Возвращает `true`, если вклад поставлен в очередь на подтверждение (новый ключ).
@@ -193,7 +287,8 @@ class SafeProvider with ChangeNotifier {
     final stored =
         _findScheduleEventForSlot(event, dayIndex) ??
         _buildAdHocSlotEvent(event, dayIndex);
-    final key = stored.scheduleSlotKey(dayIndex);
+    final baseKey = stored.scheduleSlotKey(dayIndex);
+    final key = _buildPendingSlotKey(baseKey, DateTime.now());
     if (_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
     final dest = await _persistProofPhotoCopy(
       slotKey: key,
@@ -224,8 +319,9 @@ class SafeProvider with ChangeNotifier {
     final stored =
         _findScheduleEventForSlot(event, dayIndex) ??
         _buildAdHocSlotEvent(event, dayIndex);
-    final key = stored.scheduleSlotKey(dayIndex);
-    if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return null;
+    final baseKey = stored.scheduleSlotKey(dayIndex);
+    final key = _firstPendingKeyForSlot(baseKey);
+    if (key == null) return null;
     final proofPath = _data.scheduleSlotProofPhotoPaths[key];
     await _deleteProofFile(proofPath);
     final photoPaths = Map<String, String>.from(
@@ -239,6 +335,7 @@ class SafeProvider with ChangeNotifier {
     _appendAuditHistoryEntry(
       event: stored,
       dayIndex: dayIndex,
+      submittedAtIso: _submittedAtIsoFromPendingKey(key),
       decision: AuditDecision.approved,
     );
     final rewarded = await approveContribution(
@@ -256,8 +353,9 @@ class SafeProvider with ChangeNotifier {
     final stored =
         _findScheduleEventForSlot(event, dayIndex) ??
         _buildAdHocSlotEvent(event, dayIndex);
-    final key = stored.scheduleSlotKey(dayIndex);
-    if (!_data.scheduleSlotPhotoUploadedKeys.contains(key)) return false;
+    final baseKey = stored.scheduleSlotKey(dayIndex);
+    final key = _firstPendingKeyForSlot(baseKey);
+    if (key == null) return false;
     final proofPath = _data.scheduleSlotProofPhotoPaths[key];
     await _deleteProofFile(proofPath);
     final photoPaths = Map<String, String>.from(
@@ -272,6 +370,7 @@ class SafeProvider with ChangeNotifier {
     _appendAuditHistoryEntry(
       event: stored,
       dayIndex: dayIndex,
+      submittedAtIso: _submittedAtIsoFromPendingKey(key),
       decision: AuditDecision.rejected,
     );
     await _repository.save(_data);
@@ -562,9 +661,13 @@ class SafeProvider with ChangeNotifier {
       categories,
     );
     final validKeys = _validScheduleSlotKeys(normalizedEvents);
-    final prunedKeys = data.scheduleSlotPhotoUploadedKeys
-        .where(validKeys.contains)
-        .toList();
+    final prunedKeys = data.scheduleSlotPhotoUploadedKeys.where((key) {
+      return _isValidPendingSlotKey(
+        pendingKey: key,
+        validScheduleKeys: validKeys,
+        categories: categories,
+      );
+    }).toList();
     final prunedKeySet = prunedKeys.toSet();
     for (final e in data.scheduleSlotProofPhotoPaths.entries) {
       if (!prunedKeySet.contains(e.key)) {
@@ -648,6 +751,7 @@ class SafeProvider with ChangeNotifier {
   void _appendAuditHistoryEntry({
     required SafeScheduleEvent event,
     required int dayIndex,
+    String? submittedAtIso,
     required AuditDecision decision,
   }) {
     final entry = AuditHistoryEntry(
@@ -657,6 +761,7 @@ class SafeProvider with ChangeNotifier {
       hour: event.hour,
       minute: event.minute,
       rewardMH: event.rewardMH,
+      submittedAtIso: submittedAtIso,
       decidedAtIso: DateTime.now().toIso8601String(),
       decision: decision,
     );
