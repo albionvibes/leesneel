@@ -755,6 +755,7 @@ class MainScreen extends StatelessWidget {
     required int contractIndex,
     required SafeProvider safe,
   }) {
+    final isRegulator = profile.isRegulator;
     final isAthlete = profile.isAthlete;
     final baseCost = contract.targetCoins;
     final finalCost = safe.effectiveMarketCost(baseCost);
@@ -809,10 +810,30 @@ class MainScreen extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 splashRadius: 18,
               ),
-              if (isAthlete) ...[
+              if (isRegulator && !contract.approvedOnMarket) ...[
                 const SizedBox(height: 6),
                 FilledButton(
-                  onPressed: () => _onBuyContract(
+                  onPressed: () => _onApproveMarketListing(
+                    context,
+                    contractIndex: contractIndex,
+                    safe: safe,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.black,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text('Подтвердить'),
+                ),
+              ],
+              if (isAthlete && contract.approvedOnMarket) ...[
+                const SizedBox(height: 6),
+                FilledButton(
+                  onPressed: () => _onClaimMarketReward(
                     context,
                     contractIndex: contractIndex,
                     safe: safe,
@@ -1621,6 +1642,7 @@ class MainScreen extends StatelessWidget {
           targetCoins: draft.costCoins,
           imagePath: draft.imagePath,
           sportEmoji: draft.sportEmoji,
+          approvedOnMarket: false,
         ),
       ];
       await safe.setSmartContracts(updated);
@@ -1646,7 +1668,23 @@ class MainScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _onBuyContract(
+  Future<void> _onApproveMarketListing(
+    BuildContext context, {
+    required int contractIndex,
+    required SafeProvider safe,
+  }) async {
+    final ok = await safe.approveMarketListingAt(contractIndex);
+    if (!context.mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Контракт одобрен — атлет может получить награду.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onClaimMarketReward(
     BuildContext context, {
     required int contractIndex,
     required SafeProvider safe,

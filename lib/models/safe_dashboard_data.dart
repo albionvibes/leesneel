@@ -396,14 +396,15 @@ class ContractRequestItem {
 
 /// Одна цель (смарт-контракт) в блоке «Смарт-контракты».
 class SmartContractGoal {
-  const SmartContractGoal({
+  SmartContractGoal({
     required this.title,
     required this.currentCoins,
     required this.targetCoins,
     this.iconDataName,
     this.imagePath,
     this.sportEmoji,
-  });
+    bool? approvedOnMarket,
+  }) : _approvedOnMarket = approvedOnMarket;
 
   final String title;
   final int currentCoins;
@@ -417,6 +418,14 @@ class SmartContractGoal {
 
   /// Эмодзи иконки вида спорта (если без фото).
   final String? sportEmoji;
+
+  final bool? _approvedOnMarket;
+
+  /// Контракт уже одобрен регулятором для рынка (атлет может «получить награду»).
+  /// Новые контракты от регулятора создаются с `false`, после «Подтвердить» — `true`.
+  /// Контракты после одобрения запроса атлета сразу с `true`.
+  /// Если поля нет в JSON или там null — считается `true` (совместимость со старыми данными).
+  bool get approvedOnMarket => _approvedOnMarket ?? true;
 
   /// Доля баланса NC к цене цели (0.0–1.0). Один баланс отражается на каждой карточке.
   double progressFromBalanceNc(int balanceNc) {
@@ -437,7 +446,14 @@ class SmartContractGoal {
     'iconDataName': iconDataName,
     'imagePath': imagePath,
     'sportEmoji': sportEmoji,
+    'approvedOnMarket': _approvedOnMarket ?? true,
   };
+
+  static bool? _nullableBool(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    return null;
+  }
 
   static SmartContractGoal fromJson(Map<String, dynamic> json) {
     return SmartContractGoal(
@@ -447,6 +463,7 @@ class SmartContractGoal {
       iconDataName: json['iconDataName'] as String?,
       imagePath: json['imagePath'] as String?,
       sportEmoji: json['sportEmoji'] as String?,
+      approvedOnMarket: _nullableBool(json['approvedOnMarket']),
     );
   }
 }

@@ -79,14 +79,38 @@ class SafeProvider with ChangeNotifier {
     return reward;
   }
 
-  /// Атлет получил награду по контракту на Рынке: списание МН и снятие контракта с рынка.
+  /// Одобрить выставление контракта на рынок (регулятор): без списания МН.
+  Future<bool> approveMarketListingAt(int index) async {
+    final normalized = _reconcileDailyState(_data);
+    final list = normalized.smartContracts;
+    if (index < 0 || index >= list.length) return false;
+    final contract = list[index];
+    if (contract.approvedOnMarket) return true;
+    final next = [...list];
+    next[index] = SmartContractGoal(
+      title: contract.title,
+      currentCoins: contract.currentCoins,
+      targetCoins: contract.targetCoins,
+      iconDataName: contract.iconDataName,
+      imagePath: contract.imagePath,
+      sportEmoji: contract.sportEmoji,
+      approvedOnMarket: true,
+    );
+    _data = normalized.copyWith(smartContracts: next);
+    await _repository.save(_data);
+    notifyListeners();
+    return true;
+  }
+
+  /// Атлет получает награду по одобренному контракту на Рынке: списание МН и снятие контракта с рынка.
   /// Возвращает итоговую стоимость (с учётом скидки PRO >= 80%) или null, если индекс
-  /// неверен или не хватает баланса.
+  /// неверен, контракт ещё не одобрен регулятором или не хватает баланса.
   Future<int?> claimMarketContractAt(int index) async {
     final normalized = _reconcileDailyState(_data);
     final list = normalized.smartContracts;
     if (index < 0 || index >= list.length) return null;
     final contract = list[index];
+    if (!contract.approvedOnMarket) return null;
     final discounted = effectiveMarketCost(
       contract.targetCoins,
       data: normalized,
