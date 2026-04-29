@@ -443,7 +443,9 @@ class _SafeTabContentState extends State<SafeTabContent> {
           _DashboardTile(
             icon: Icons.settings_rounded,
             title: 'Настроить стоимость вкладов',
-            subtitle: 'Установите цены',
+            subtitle: data.hasContributionCostSetup
+                ? 'Изменить цены'
+                : 'Установите цены',
             borderColor: _green,
             badge: data.hasContributionCostSetup ? null : 'Нужно',
             badgeColor: _badgeNeeded,
@@ -720,7 +722,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Твои цели появятся здесь. Создай свой первый смарт-контракт, чтобы начать копить на мечту!',
+              'Создай первый контракт для своего Чемпиона, на который он будет вносить вклады за которые ты готов платить Монеты Нила',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.7),
                 height: 1.35,

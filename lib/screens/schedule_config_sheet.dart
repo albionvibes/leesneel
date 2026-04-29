@@ -53,6 +53,7 @@ class _ScheduleConfigSheet extends StatefulWidget {
 class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   static const _surfaceColor = Color(0xFF0D1016);
   static const _green = Color(0xFF16FF76);
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   static const _dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   static const _dayFullNames = [
@@ -164,19 +165,68 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     if (picked != null) setState(() => _eventTime = picked);
   }
 
-  void _save() {
+  void _showFeedback({
+    required String message,
+    required bool success,
+  }) {
+    if (!mounted) return;
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                success ? Icons.check_circle_rounded : Icons.error_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: success ? const Color(0xFF139C57) : const Color(0xFFB3261E),
+          behavior: SnackBarBehavior.floating,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          duration: const Duration(milliseconds: 1800),
+        ),
+      );
+  }
+
+  Future<void> _cancelChanges() async {
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _saveEvent() {
     final days = _selectedDayIndices;
     if (days.isEmpty) {
-      widget.safeProvider.setScheduleEvents(const []);
-      if (mounted) {
-        Navigator.of(context).pop();
-        widget.onSaved?.call();
-      }
+      _showFeedback(
+        message: 'Выберите хотя бы один день недели.',
+        success: false,
+      );
       return;
     }
 
     final categories = _categories;
-    if (categories.isEmpty) return;
+    if (categories.isEmpty) {
+      _showFeedback(
+        message: 'Нет доступных категорий для добавления.',
+        success: false,
+      );
+      return;
+    }
 
     final catIndex =
         _selectedCategoryIndex.clamp(0, categories.length - 1);
@@ -208,26 +258,23 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     }
     for (final e in list) {
       if (newEvent.sharesTimeSlotWith(e)) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
+        _showFeedback(
+          message:
               'На это время уже запланировано другое событие. Укажите другое время.',
-            ),
-            backgroundColor: Colors.red.shade900,
-            behavior: SnackBarBehavior.floating,
-          ),
+          success: false,
         );
         return;
       }
     }
     list.add(newEvent);
-
+    _editingEventIndex = null;
     widget.safeProvider.setScheduleEvents(list);
-    if (mounted) {
-      Navigator.of(context).pop();
-      widget.onSaved?.call();
-    }
+    widget.onSaved?.call();
+
+    _showFeedback(
+      message: 'Событие успешно сохранено.',
+      success: true,
+    );
   }
 
   @override
@@ -235,17 +282,21 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     final theme = Theme.of(context);
     final cat = _categories[_selectedCategoryIndex];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: _surfaceColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHandle(),
-          Padding(
+    return ScaffoldMessenger(
+      key: _messengerKey,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+          decoration: BoxDecoration(
+            color: _surfaceColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: Colors.white.withOpacity(0.08)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHandle(),
+              Padding(
             padding: const EdgeInsets.fromLTRB(
               LeesneelLayout.gutter,
               8,
@@ -266,13 +317,13 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                 IconButton(
                   icon: const Icon(Icons.close),
                   color: Colors.white.withOpacity(0.8),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _cancelChanges,
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: ListView(
+              Expanded(
+                child: ListView(
               controller: widget.scrollController,
               padding: const EdgeInsets.fromLTRB(
                 LeesneelLayout.gutter,
@@ -447,30 +498,32 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
               LeesneelLayout.gutter,
               8,
               LeesneelLayout.gutter,
               24,
             ),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _green,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _saveEvent,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _green,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Сохранить событие'),
                   ),
                 ),
-                child: const Text('Сохранить график'),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
