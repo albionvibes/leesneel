@@ -4,6 +4,7 @@ import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../companion_copy.dart';
 import '../data/deposit_categories.dart';
 import '../models/contract_draft.dart';
 import '../models/safe_dashboard_data.dart';
@@ -63,7 +64,7 @@ class MainScreen extends StatelessWidget {
                       children: [
                         _HeaderChip(
                           icon: Icons.school_rounded,
-                          label: 'Академия Нила',
+                          label: CompanionCopy.academyTitle(profile.companionId),
                           onTap: () => _openNeilAcademy(context, profile),
                         ),
                         const Spacer(),
@@ -698,9 +699,9 @@ class MainScreen extends StatelessWidget {
                       ),
                       children: isAthlete
                           ? [
-                              const TextSpan(
+                              TextSpan(
                                 text:
-                                    'Запрашивай контракты на вознаграждения у родителя. Выполняй цели и получай Монеты Нила. Подробности в ',
+                                    'Запрашивай контракты на вознаграждения у родителя. Выполняй цели и получай ${CompanionCopy.coinsLabel(profile.companionId)}. Подробности в ',
                               ),
                               if (hasMarketDiscount)
                                 TextSpan(
@@ -713,7 +714,9 @@ class MainScreen extends StatelessWidget {
                                   ),
                                 ),
                               TextSpan(
-                                text: 'Академии Нила',
+                                text: CompanionCopy.academyInPrepositional(
+                                  profile.companionId,
+                                ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: green,
                                   height: 1.4,
@@ -727,7 +730,9 @@ class MainScreen extends StatelessWidget {
                                     'Создавай контракты на награды для ребёнка. Подробные инструкции в ',
                               ),
                               TextSpan(
-                                text: 'Академии Нила',
+                                text: CompanionCopy.academyInPrepositional(
+                                  profile.companionId,
+                                ),
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: green,
                                   height: 1.4,

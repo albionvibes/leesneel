@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../companion_copy.dart';
 import 'athlete_neil_academy_intro_page.dart';
 import 'athlete_neil_academy_pro_page.dart';
 import '../widgets/glass_card.dart';
@@ -69,7 +70,7 @@ class AthleteNeilAcademyPage extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Академия Нила',
+                      CompanionCopy.academyTitle(companionId),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -105,7 +106,7 @@ class AthleteNeilAcademyPage extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Привет, $athleteName! Здесь ты найдешь всё, что нужно знать о системе Leesneel. Я — Нил, и я тебе всё покажу!',
+                          'Привет, $athleteName! Здесь ты найдешь всё, что нужно знать о системе Leesneel. Я — ${CompanionCopy.firstName(companionId)}, и я тебе всё покажу!',
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: Colors.white.withOpacity(0.9),
                             height: 1.35,

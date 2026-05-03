@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../companion_copy.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
 
@@ -26,12 +27,17 @@ class AthleteNeilAcademyIntroPage extends StatefulWidget {
 
 class _AthleteNeilAcademyIntroPageState
     extends State<AthleteNeilAcademyIntroPage> {
-  static const List<String> _slides = [
-    'Ты — Атлет. Твоя задача — совершать вклады в свою дисциплину и капитал (Спорт, Режим, IQ).',
-    'Каждый вклад подтверждается Регулятором (родителем) и приносит тебе Монеты Нила.',
-    'Накопленные монеты Нилла надо тратить на реальные товары и цели в разделе "Рынок".',
-    'Дисциплина без пропусков зажигает твой Стрик 🔥 и растет рейтинг PRO, открывая скидки на рынке до 25%.',
-  ];
+  List<String> get _slides {
+    final c = widget.companionId;
+    final coins = CompanionCopy.coinsLabel(c);
+    final poss = CompanionCopy.coinsPossessive(c);
+    return [
+      'Ты - Атлет. Твоя задача - совершать вклады в свою дисциплину и капитал (Спорт, Режим, IQ), чтобы быть капитальным красавчиком!',
+      'Каждый вклад подтверждается Регулятором (родителем) и приносит тебе $coins.',
+      'Накопленные монеты $poss надо тратить на реальные товары и цели в разделе "Рынок".',
+      'Дисциплина без пропусков зажигает твой Стрик 🔥 и растет рейтинг PRO, открывая скидки на рынке до 25%.',
+    ];
+  }
 
   int _index = 0;
 

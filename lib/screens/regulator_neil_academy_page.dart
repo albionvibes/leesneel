@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../companion_copy.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
@@ -69,7 +70,7 @@ class RegulatorNeilAcademyPage extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Академия Нила',
+                      CompanionCopy.academyTitle(companionId),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -105,7 +106,7 @@ class RegulatorNeilAcademyPage extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Привет, $regulatorName! Здесь собраны быстрые подсказки для роли Регулятора. Я — Нил, и помогу тебе выстроить систему прогресса Атлета.',
+                          'Привет, $regulatorName! Здесь собраны быстрые подсказки для роли Регулятора. Я — ${CompanionCopy.firstName(companionId)}, и помогу тебе выстроить систему прогресса Атлета.',
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: Colors.white.withOpacity(0.9),
                             height: 1.35,

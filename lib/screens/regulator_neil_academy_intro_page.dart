@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../companion_copy.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
 
@@ -26,12 +27,17 @@ class RegulatorNeilAcademyIntroPage extends StatefulWidget {
 
 class _RegulatorNeilAcademyIntroPageState
     extends State<RegulatorNeilAcademyIntroPage> {
-  static const List<String> _slides = [
-    'Ты — Регулятор. Твоя задача — направлять Атлета и подтверждать его вклады в дисциплину и капитал (Спорт, Режим, IQ).',
-    'Каждый подтвержденный вклад приносит Атлету Монеты Нила и закрепляет привычку к дисциплине.',
-    'Накопленные монеты Нилла Атлет тратит на реальные товары и цели в разделе "Рынок".',
-    'Твоя регулярная обратная связь помогает Атлету держать темп и стабильно расти без срывов.',
-  ];
+  List<String> get _slides {
+    final c = widget.companionId;
+    final coins = CompanionCopy.coinsLabel(c);
+    final poss = CompanionCopy.coinsPossessive(c);
+    return [
+      'Ты — Регулятор. Твоя задача — направлять Атлета и подтверждать его вклады в дисциплину и капитал (Спорт, Режим, IQ).',
+      'Каждый подтвержденный вклад приносит Атлету $coins и закрепляет привычку к дисциплине.',
+      'Накопленные монеты $poss Атлет тратит на реальные товары и цели в разделе "Рынок".',
+      'Твоя регулярная проверка вкладов помогает Атлету держать темп и стабильно расти без срывов.',
+    ];
+  }
 
   int _index = 0;
 

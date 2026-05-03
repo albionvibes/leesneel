@@ -5,13 +5,17 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../companion_copy.dart';
 import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
 import '../providers/bottom_nav_provider.dart';
 import '../providers/safe_provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/leesneel_layout.dart';
+import 'athlete_neil_academy_page.dart';
 import 'athlete_sport_events_page.dart';
 import 'deposit_cost_sheet.dart';
+import 'regulator_neil_academy_page.dart';
 import 'schedule_config_sheet.dart';
 
 /// Стеклянная карточка с размытием фона (glassmorphism).
@@ -89,6 +93,24 @@ class _SafeTabContentState extends State<SafeTabContent> {
   void dispose() {
     _contractsPageController.dispose();
     super.dispose();
+  }
+
+  void _openNeilAcademy(BuildContext context) {
+    final profile = context.read<UserProvider>().profile;
+    if (profile == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => profile.isAthlete
+            ? AthleteNeilAcademyPage(
+                displayName: profile.displayName,
+                companionId: profile.companionId,
+              )
+            : RegulatorNeilAcademyPage(
+                displayName: profile.displayName,
+                companionId: profile.companionId,
+              ),
+      ),
+    );
   }
 
   List<DepositCategory> _categoriesForChampion(SafeDashboardData data) {
@@ -187,7 +209,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
         children: [
           _buildHeader(theme, data),
           const SizedBox(height: 24),
-          _buildPartnerBlock(theme),
+          _buildPartnerBlock(context, theme),
           const SizedBox(height: 24),
           if (!widget.isRegulator) ...[
             _buildChampionDepositButtons(context, theme, data),
@@ -364,7 +386,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
     return DateTime(y, m, d);
   }
 
-  Widget _buildPartnerBlock(ThemeData theme) {
+  Widget _buildPartnerBlock(BuildContext context, ThemeData theme) {
     return _GlassCard(
       padding: const EdgeInsets.all(14),
       borderRadius: BorderRadius.circular(16),
@@ -399,12 +421,23 @@ class _SafeTabContentState extends State<SafeTabContent> {
                   const TextSpan(
                     text: 'Партнёр, если есть вопросы — посмотри раздел ',
                   ),
-                  TextSpan(
-                    text: '«Академия Нила»',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: _green,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.baseline,
+                    baseline: TextBaseline.alphabetic,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () => _openNeilAcademy(context),
+                        child: Text(
+                          '«${CompanionCopy.academyTitle(widget.companionId)}»',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: _green,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const TextSpan(text: ' '),
