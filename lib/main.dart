@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/bottom_nav_provider.dart';
@@ -17,24 +17,7 @@ void main() {
 class LeesneelApp extends StatelessWidget {
   const LeesneelApp({super.key});
 
-  static final ThemeData _theme = (() {
-    final darkBase = ThemeData.dark();
-    final manropeFontFamily = GoogleFonts.manrope().fontFamily;
-
-    return ThemeData(
-      brightness: Brightness.dark,
-      fontFamily: manropeFontFamily,
-      scaffoldBackgroundColor: const Color(0xFF080D2A),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF16FF76),
-        secondary: Color(0xFF16FF76),
-        background: Color(0xFF080D2A),
-        surface: Color(0xFF0D1016),
-      ),
-      textTheme: GoogleFonts.manropeTextTheme(darkBase.textTheme),
-      primaryTextTheme: GoogleFonts.manropeTextTheme(darkBase.primaryTextTheme),
-    );
-  })();
+  static final ThemeData _theme = buildAppTheme();
 
   @override
   Widget build(BuildContext context) {
