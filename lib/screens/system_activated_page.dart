@@ -201,9 +201,7 @@ class SystemActivatedPage extends StatelessWidget {
                           children: [
                             Text(
                               '📅',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 22,
-                              ),
+                              style: theme.textTheme.titleMedium,
                             ),
                             const SizedBox(width: 10),
                             Text(
@@ -221,9 +219,7 @@ class SystemActivatedPage extends StatelessWidget {
                           children: [
                             Text(
                               '🎯',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 22,
-                              ),
+                              style: theme.textTheme.titleMedium,
                             ),
                             const SizedBox(width: 10),
                             Text(

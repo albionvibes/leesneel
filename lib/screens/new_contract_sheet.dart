@@ -175,7 +175,9 @@ class _NewContractSheetState extends State<_NewContractSheet>
           name: _rewardNameKey,
           decoration: InputDecoration(
             hintText: 'Например: Новые бутсы Nike / Поход в кино',
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            hintStyle: theme.textTheme.bodySmall?.copyWith(
+              color: Colors.white.withOpacity(0.4),
+            ),
             filled: true,
             fillColor: Colors.white.withOpacity(0.06),
             border: OutlineInputBorder(
@@ -198,7 +200,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
               vertical: 14,
             ),
           ),
-          style: const TextStyle(color: Colors.white),
+          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
           validator: FormBuilderValidators.compose([
             FormBuilderValidators.required(
               errorText: 'Введите название награды',
@@ -359,7 +361,10 @@ class _NewContractSheetState extends State<_NewContractSheet>
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(emoji, style: const TextStyle(fontSize: 24)),
+              child: Text(
+            emoji,
+            style: theme.textTheme.headlineMedium,
+          ),
             ),
           );
         },
@@ -386,7 +391,9 @@ class _NewContractSheetState extends State<_NewContractSheet>
           keyboardType: isCostEditable ? TextInputType.number : null,
           decoration: InputDecoration(
             hintText: isCostEditable ? 'Укажите стоимость' : 'Оценит Регулятор',
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            hintStyle: theme.textTheme.bodySmall?.copyWith(
+              color: Colors.white.withOpacity(0.4),
+            ),
             filled: true,
             fillColor: Colors.white.withOpacity(0.06),
             border: OutlineInputBorder(
@@ -413,7 +420,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
                     color: Colors.white.withOpacity(0.5),
                   ),
           ),
-          style: const TextStyle(color: Colors.white),
+          style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
           validator: isCostEditable
               ? FormBuilderValidators.compose([
                   FormBuilderValidators.required(
@@ -450,8 +457,13 @@ class _NewContractSheetState extends State<_NewContractSheet>
       style: FilledButton.styleFrom(
         backgroundColor: green,
         foregroundColor: Colors.black,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(
+          vertical: 12,
+          horizontal: 24,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: theme.textTheme.labelLarge,
       ),
       child: Text(_submitButtonLabel),
     );

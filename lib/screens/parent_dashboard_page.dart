@@ -593,7 +593,12 @@ class _SafeTabContentState extends State<SafeTabContent> {
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 20,
+                      ),
                       side: BorderSide(color: Colors.white.withOpacity(0.22)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -603,7 +608,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
                       'Понятно',
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -874,7 +879,13 @@ class _SafeTabContentState extends State<SafeTabContent> {
         color: Colors.white.withOpacity(0.1),
         borderRadius: radius,
       ),
-      child: Text(emoji, style: TextStyle(fontSize: size * 0.52)),
+      child: Text(
+        emoji,
+        style: Theme.of(context)
+            .textTheme
+            .headlineSmall
+            ?.copyWith(fontSize: size * 0.52),
+      ),
     );
   }
 
@@ -1192,7 +1203,6 @@ class _DashboardTile extends StatelessWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
                         height: 1.2,
-                        fontSize: 13,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1203,7 +1213,6 @@ class _DashboardTile extends StatelessWidget {
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white.withOpacity(0.6),
-                          fontSize: 12,
                           height: 1.2,
                         ),
                         maxLines: 1,
@@ -1242,7 +1251,6 @@ class _DashboardTile extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: const Color(0xFFFCD34D),
                         fontWeight: FontWeight.w600,
-                        fontSize: 10,
                       ),
                     ),
                   ),
@@ -1271,7 +1279,6 @@ class _DashboardTile extends StatelessWidget {
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 10,
                       ),
                     ),
                   ),
@@ -1341,7 +1348,6 @@ class _DepositTypeButton extends StatelessWidget {
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: accentColor,
                       fontWeight: FontWeight.w700,
-                      fontSize: 12,
                       height: 1.12,
                     ),
                   ),

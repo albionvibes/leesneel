@@ -363,7 +363,6 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                               '${kAthleteScheduleDayLabels[row.dayIndex]} · ${formatAthleteScheduleTime(e.hour, e.minute)}',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: Colors.white.withOpacity(0.55),
-                                fontSize: 12,
                               ),
                             ),
                           ],

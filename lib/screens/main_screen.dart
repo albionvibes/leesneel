@@ -41,6 +41,8 @@ class MainScreen extends StatelessWidget {
     final green = theme.colorScheme.primary;
     final nav = context.watch<BottomNavProvider>();
     final selectedIndex = nav.currentIndex;
+    final navigationSurface = theme.colorScheme.surfaceVariant;
+    final navBackground = theme.colorScheme.surface;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -99,8 +101,8 @@ class MainScreen extends StatelessWidget {
       bottomNavigationBar: CurvedNavigationBar(
         index: selectedIndex,
         backgroundColor: theme.scaffoldBackgroundColor,
-        color: const Color(0xFF0F1642),
-        buttonBackgroundColor: const Color(0xFF1a2749),
+        color: navBackground,
+        buttonBackgroundColor: navigationSurface,
         animationCurve: Curves.easeOutCubic,
         animationDuration: const Duration(milliseconds: 300),
         onTap: (index) => nav.currentIndex = index,
@@ -131,15 +133,13 @@ class MainScreen extends StatelessWidget {
       'Профиль',
     ];
     const iconSize = 28.0;
-    final inactiveColor = Colors.white.withOpacity(0.5);
-    final activeColor = const Color(0xFF16FF76);
+    final inactiveColor = theme.colorScheme.onSurface.withOpacity(0.65);
+    final activeColor = theme.colorScheme.primary;
     final inactiveLabelStyle = theme.textTheme.labelSmall?.copyWith(
       color: inactiveColor,
-      fontSize: 10,
     );
     final activeLabelStyle = theme.textTheme.labelSmall?.copyWith(
       color: activeColor,
-      fontSize: 10,
     );
     return List.generate(5, (index) {
       final isActive = selectedIndex == index;
@@ -261,16 +261,19 @@ class MainScreen extends StatelessWidget {
                   icon: Icon(Icons.settings_rounded, size: 20, color: green),
                   label: Text(
                     'Настроить стоимость вкладов',
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.titleMedium?.copyWith(
                       color: green,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: green.withOpacity(0.12),
                     foregroundColor: green,
                     side: BorderSide(color: green.withOpacity(0.5)),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 20,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -765,7 +768,7 @@ class MainScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          _marketContractThumbnail(contract),
+          _marketContractThumbnail(context, contract),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -802,6 +805,14 @@ class MainScreen extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: green,
                 foregroundColor: Colors.black,
+                minimumSize: const Size.fromHeight(48),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 20,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: const Text('Получить награду'),
             ),
@@ -1006,7 +1017,7 @@ class MainScreen extends StatelessWidget {
     );
   }
 
-  Widget _marketContractThumbnail(SmartContractGoal contract) {
+  Widget _marketContractThumbnail(BuildContext context, SmartContractGoal contract) {
     final path = contract.imagePath;
     if (path != null && path.isNotEmpty) {
       final file = File(path);
@@ -1019,15 +1030,16 @@ class MainScreen extends StatelessWidget {
             height: 44,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
-                _marketContractEmojiFallback(contract.sportEmoji),
+                _marketContractEmojiFallback(context, contract.sportEmoji),
           ),
         );
       }
     }
-    return _marketContractEmojiFallback(contract.sportEmoji);
+    return _marketContractEmojiFallback(context, contract.sportEmoji);
   }
 
-  Widget _marketContractEmojiFallback(String? sportEmoji) {
+  Widget _marketContractEmojiFallback(BuildContext context, String? sportEmoji) {
+    final theme = Theme.of(context);
     final emoji = (sportEmoji != null && sportEmoji.isNotEmpty)
         ? sportEmoji
         : '🤝';
@@ -1039,7 +1051,10 @@ class MainScreen extends StatelessWidget {
         color: Colors.white.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(emoji, style: const TextStyle(fontSize: 24)),
+      child: Text(
+        emoji,
+        style: theme.textTheme.headlineMedium,
+      ),
     );
   }
 
@@ -1068,7 +1083,7 @@ class MainScreen extends StatelessWidget {
             ),
             child: Text(
               request.sportEmoji ?? '🤝',
-              style: const TextStyle(fontSize: 24),
+              style: theme.textTheme.headlineMedium,
             ),
           ),
           const SizedBox(width: 12),
@@ -1151,11 +1166,12 @@ class MainScreen extends StatelessWidget {
     final result = await showDialog<int>(
       context: context,
       builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
         return AlertDialog(
           backgroundColor: const Color(0xFF0D1016),
-          title: const Text(
+          title: Text(
             'Стоимость контракта',
-            style: TextStyle(color: Colors.white),
+            style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1163,19 +1179,25 @@ class MainScreen extends StatelessWidget {
             children: [
               Text(
                 rewardName,
-                style: TextStyle(color: Colors.white.withOpacity(0.72)),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white.withOpacity(0.72),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
                 keyboardType: TextInputType.number,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white),
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
                 decoration: InputDecoration(
                   labelText: 'Монеты Нила (МН)',
                   hintText: 'Например: 500',
-                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
-                  labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  hintStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.35),
+                  ),
+                  labelStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.7),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
@@ -1208,6 +1230,14 @@ class MainScreen extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF16FF76),
                 foregroundColor: Colors.black,
+                minimumSize: const Size.fromHeight(48),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 20,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: const Text('На рынок'),
             ),
@@ -1338,6 +1368,7 @@ class MainScreen extends StatelessWidget {
       context: context,
       barrierColor: Colors.black87,
       builder: (ctx) {
+        final theme = Theme.of(ctx);
         return Dialog(
           backgroundColor: const Color(0xFF0D1016),
           insetPadding: const EdgeInsets.symmetric(
@@ -1381,11 +1412,13 @@ class MainScreen extends StatelessWidget {
                   child: Image.file(
                     file,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Padding(
-                      padding: EdgeInsets.all(24),
+                    errorBuilder: (_, __, ___) => Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Text(
                         'Не удалось открыть изображение.',
-                        style: TextStyle(color: Colors.white70),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
                   ),
@@ -1656,13 +1689,15 @@ class MainScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF0D1016),
-        title: const Text(
+        title: Text(
           'Сбросить данные сейфа?',
-          style: TextStyle(color: Colors.white),
+          style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(color: Colors.white),
         ),
         content: Text(
           'Будут сброшены Монеты Нила, стрик, PRO и связанные счетчики.',
-          style: TextStyle(color: Colors.white.withOpacity(0.8)),
+          style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+            color: Colors.white.withOpacity(0.8),
+          ),
         ),
         actions: [
           TextButton(
@@ -1674,6 +1709,14 @@ class MainScreen extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              padding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 20,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             child: const Text('Сбросить'),
           ),

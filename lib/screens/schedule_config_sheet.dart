@@ -461,7 +461,11 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                 style: FilledButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 20,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

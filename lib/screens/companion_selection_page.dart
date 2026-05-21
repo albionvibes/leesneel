@@ -126,13 +126,13 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
               TextField(
                 controller: _nameController,
                 onChanged: (_) => setState(() {}),
-                style: const TextStyle(
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Имя чемпиона',
-                  hintStyle: TextStyle(
+                  hintStyle: theme.textTheme.bodySmall?.copyWith(
                     color: Colors.white.withOpacity(0.4),
                   ),
                   filled: true,

@@ -231,7 +231,9 @@ class _ContributionSuccessOverlayState
                 Text(
                   widget.heroEmoji,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 96, height: 1),
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    height: 1,
+                  ),
                 ),
                 const SizedBox(height: 28),
                 Padding(
@@ -325,8 +327,10 @@ class _ContributionSuccessOverlayState
                                 backgroundColor: green,
                                 foregroundColor: ctaOnGreen,
                                 disabledBackgroundColor: green.withOpacity(0.4),
+                                minimumSize: const Size.fromHeight(48),
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 18,
+                                  vertical: 14,
+                                  horizontal: 24,
                                 ),
                                 elevation: 0,
                                 shadowColor: Colors.transparent,
@@ -336,7 +340,7 @@ class _ContributionSuccessOverlayState
                               ),
                               child: Text(
                                 'Готово',
-                                style: theme.textTheme.titleSmall?.copyWith(
+                                style: theme.textTheme.titleMedium?.copyWith(
                                   color: ctaOnGreen,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.3,
@@ -666,8 +670,14 @@ class _SportContributionConfirmBodyState
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: _pickImage,
-                  child: Text(
+                  onPressed: _pickImage,                  style: TextButton.styleFrom(
+                    foregroundColor: green,
+                    minimumSize: const Size.fromHeight(40),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 12,
+                    ),
+                  ),                  child: Text(
                     'Выбрать другое фото',
                     style: theme.textTheme.labelLarge?.copyWith(color: green),
                   ),
@@ -711,11 +721,16 @@ class _SportContributionConfirmBodyState
                   backgroundColor: green,
                   foregroundColor: const Color(0xFF0D1016),
                   disabledBackgroundColor: green.withOpacity(0.4),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 24,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                   elevation: 0,
+                  textStyle: theme.textTheme.labelLarge,
                 ),
                 child: _submitting
                     ? const SizedBox(

@@ -255,7 +255,11 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                 style: FilledButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 20,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -420,7 +424,9 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                       filled: true,
                       fillColor: Colors.white.withOpacity(0.06),
                       errorText: _getTitleError(catIndex, subIndex),
-                      errorStyle: TextStyle(color: _errorColor, fontSize: 12),
+                      errorStyle: theme.textTheme.bodySmall?.copyWith(
+                        color: _errorColor,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
@@ -473,14 +479,16 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(4),
               ],
-              style: const TextStyle(color: Colors.white),
+              style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.08),
                 errorText: _getCostError(catIndex, subIndex),
-                errorStyle: TextStyle(color: _errorColor, fontSize: 12),
+                errorStyle: theme.textTheme.bodySmall?.copyWith(
+                  color: _errorColor,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
@@ -502,9 +510,8 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                   borderSide: BorderSide(color: _errorColor, width: 1.5),
                 ),
                 suffixText: 'MH',
-                suffixStyle: TextStyle(
+                suffixStyle: theme.textTheme.labelSmall?.copyWith(
                   color: Colors.white.withOpacity(0.5),
-                  fontSize: 12,
                 ),
               ),
               onChanged: (value) {

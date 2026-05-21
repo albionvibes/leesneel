@@ -115,7 +115,7 @@ class _ParentKeyPageState extends State<ParentKeyPage> {
                     child: TextField(
                       controller: _controller,
                       readOnly: _isGenerated,
-                      style: TextStyle(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w500,
                         fontFamily: 'monospace',
@@ -123,7 +123,7 @@ class _ParentKeyPageState extends State<ParentKeyPage> {
                       ),
                       decoration: InputDecoration(
                         hintText: _isGenerated ? null : 'Вставь ключ',
-                        hintStyle: TextStyle(
+                        hintStyle: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white.withOpacity(0.4),
                         ),
                         filled: true,

@@ -213,7 +213,7 @@ class _SportCardState extends State<_SportCard> {
             children: [
               Text(
                 widget.emoji,
-                style: const TextStyle(fontSize: 30),
+                style: theme.textTheme.headlineLarge,
               ),
               const SizedBox(height: 4),
               Text(

@@ -166,10 +166,9 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                         children: [
                           Text(
                             _tabLabels[i],
-                            style: theme.textTheme.labelMedium?.copyWith(
+                            style: theme.textTheme.labelSmall?.copyWith(
                               color: selected ? green : Colors.white.withOpacity(0.55),
                               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                              fontSize: i == _allTabIndex ? 10 : 11,
                               height: 1.1,
                             ),
                           ),
@@ -202,7 +201,6 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                         ? const Color(0xFF0D1016)
                                         : Colors.white.withOpacity(0.88),
                                 fontWeight: FontWeight.w800,
-                                fontSize: 8,
                                 height: 1,
                               ),
                             ),
@@ -232,7 +230,6 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: isToday || isAllTab ? green : Colors.white.withOpacity(0.85),
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
                 ),
               ),
               const SizedBox(height: 8),
@@ -276,7 +273,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                         color: Colors.white.withOpacity(0.95),
                                         fontWeight: FontWeight.w600,
                                         height: 1.2,
-                                        fontSize: 13,
+
                                       ),
                                     ),
                                     const SizedBox(height: 1),
@@ -284,7 +281,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                       '${_tabLabels[row.dayIndex]} · ${_formatTime(e.hour, e.minute)}',
                                       style: theme.textTheme.labelSmall?.copyWith(
                                         color: Colors.white.withOpacity(0.55),
-                                        fontSize: 11,
+
                                       ),
                                     ),
                                   ],
@@ -299,14 +296,14 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: green.withOpacity(0.9),
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 12,
+
                                     ),
                                   ),
                                   Text(
                                     st.label,
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: st.color,
-                                      fontSize: 10,
+
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -354,7 +351,6 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                   color: Colors.white.withOpacity(0.95),
                                   fontWeight: FontWeight.w600,
                                   height: 1.2,
-                                  fontSize: 13,
                                 ),
                               ),
                               const SizedBox(height: 1),
@@ -362,7 +358,6 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                                 _formatTime(e.hour, e.minute),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: Colors.white.withOpacity(0.55),
-                                  fontSize: 11,
                                 ),
                               ),
                             ],
@@ -377,14 +372,12 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: green.withOpacity(0.9),
                                 fontWeight: FontWeight.w700,
-                                fontSize: 12,
                               ),
                             ),
                             Text(
                               st.label,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: st.color,
-                                fontSize: 10,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
