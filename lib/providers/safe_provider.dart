@@ -655,22 +655,52 @@ class SafeProvider with ChangeNotifier {
 
   /// Состояние серии и PRO при смене календарного дня относительно последнего вклада.
   ///
-  /// PRO считается по правилу «каждый день хотя бы один вклад»: если прошёл один
-  /// полный календарный день без одобренного вклада ([daysSince] >= 2), рейтинг
-  /// PRO обнуляется. Стрик по-прежнему сбрасывается только после более длинного
-  /// перерыва ([daysSince] >= 3).
+  /// Граница «дня» — локальная полночь (00:00): не сделал вклад в календарный
+  /// день D → в 00:00 D+1 списывается 1% PRO. При открытии приложения догоняем
+  /// все пропущенные дни с [lastApproved+1] по [today−1] (якорь
+  /// [lastTwoDayMissPenaltyAnchorDateIso] — последний учтённый пропущенный день).
+  /// Стрик сбрасывается после [daysSince] >= 3.
   static SafeDashboardData _reconcileDailyState(SafeDashboardData data) {
     final lastApproved = _parseIsoDate(data.lastApprovedContributionDateIso);
     if (lastApproved == null) return data;
     final today = _dateOnly(DateTime.now());
     final daysSince = _daysBetween(lastApproved, today);
-    if (daysSince < 2) return data;
 
     final resetStreak = daysSince >= 3 && data.streakDays > 0;
+
+    var nextPro = data.proPercent;
+    String? nextPenaltyAnchor = data.lastTwoDayMissPenaltyAnchorDateIso;
+
+    if (daysSince >= 1) {
+      final firstMissedDay = lastApproved.add(const Duration(days: 1));
+      final lastMissedDayToPenalize = today.subtract(const Duration(days: 1));
+      if (!firstMissedDay.isAfter(lastMissedDayToPenalize)) {
+        final anchor = _parseIsoDate(data.lastTwoDayMissPenaltyAnchorDateIso);
+        var firstToApply = firstMissedDay;
+        if (anchor != null &&
+            !anchor.isBefore(firstMissedDay) &&
+            !anchor.isAfter(lastMissedDayToPenalize)) {
+          firstToApply = anchor.add(const Duration(days: 1));
+        }
+        if (!firstToApply.isAfter(lastMissedDayToPenalize)) {
+          final missedDaysCount =
+              _daysBetween(firstToApply, lastMissedDayToPenalize) + 1;
+          nextPro = (data.proPercent - missedDaysCount * 0.01).clamp(0.0, 1.0);
+          nextPenaltyAnchor = _isoDate(lastMissedDayToPenalize);
+        }
+      }
+    }
+
+    if (!resetStreak &&
+        nextPro == data.proPercent &&
+        nextPenaltyAnchor == data.lastTwoDayMissPenaltyAnchorDateIso) {
+      return data;
+    }
+
     return data.copyWith(
       streakDays: resetStreak ? 0 : data.streakDays,
-      proPercent: 0.0,
-      lastTwoDayMissPenaltyAnchorDateIso: null,
+      proPercent: nextPro,
+      lastTwoDayMissPenaltyAnchorDateIso: nextPenaltyAnchor,
     );
   }
 

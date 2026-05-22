@@ -105,7 +105,7 @@ class SafeDashboardData {
   /// Локальная дата (yyyy-mm-dd), когда был последний одобренный вклад.
   final String? lastApprovedContributionDateIso;
 
-  /// Локальная дата последнего одобренного вклада, за которую уже применен штраф -1% за 2 пропуска.
+  /// Последний пропущенный календарный день (yyyy-mm-dd), за который уже списан −1% PRO.
   final String? lastTwoDayMissPenaltyAnchorDateIso;
 
   /// Настроена ли стоимость вкладов (убрать бейдж «Нужно»).
@@ -149,12 +149,14 @@ class SafeDashboardData {
   /// История решений аудита по слотам (подтверждено/отклонено).
   final List<AuditHistoryEntry> auditHistory;
 
+  static const Object _unset = Object();
+
   SafeDashboardData copyWith({
     int? balanceNc,
     int? streakDays,
     double? proPercent,
-    String? lastApprovedContributionDateIso,
-    String? lastTwoDayMissPenaltyAnchorDateIso,
+    Object? lastApprovedContributionDateIso = _unset,
+    Object? lastTwoDayMissPenaltyAnchorDateIso = _unset,
     bool? contributionCostConfigured,
     bool? scheduleConfigured,
     int? contractsCount,
@@ -171,12 +173,18 @@ class SafeDashboardData {
       balanceNc: balanceNc ?? this.balanceNc,
       streakDays: streakDays ?? this.streakDays,
       proPercent: proPercent ?? this.proPercent,
-      lastApprovedContributionDateIso:
-          lastApprovedContributionDateIso ??
-          this.lastApprovedContributionDateIso,
-      lastTwoDayMissPenaltyAnchorDateIso:
-          lastTwoDayMissPenaltyAnchorDateIso ??
-          this.lastTwoDayMissPenaltyAnchorDateIso,
+      lastApprovedContributionDateIso: identical(
+            lastApprovedContributionDateIso,
+            _unset,
+          )
+          ? this.lastApprovedContributionDateIso
+          : lastApprovedContributionDateIso as String?,
+      lastTwoDayMissPenaltyAnchorDateIso: identical(
+            lastTwoDayMissPenaltyAnchorDateIso,
+            _unset,
+          )
+          ? this.lastTwoDayMissPenaltyAnchorDateIso
+          : lastTwoDayMissPenaltyAnchorDateIso as String?,
       contributionCostConfigured:
           contributionCostConfigured ?? this.contributionCostConfigured,
       scheduleConfigured: scheduleConfigured ?? this.scheduleConfigured,

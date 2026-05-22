@@ -73,6 +73,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   @override
   void initState() {
     super.initState();
+    widget.safeProvider.addListener(_onSafeProviderChanged);
     _selectedDays = List.filled(7, false)..[0] = true;
 
     final saved = widget.safeProvider.data.scheduleEvents;
@@ -112,8 +113,13 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     }
   }
 
+  void _onSafeProviderChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.safeProvider.removeListener(_onSafeProviderChanged);
     _rewardController.dispose();
     super.dispose();
   }
@@ -145,6 +151,41 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     if (indices.length == 1) return 'Задачи на ${_dayFullNames[indices.first]}';
     final names = indices.map((i) => _dayLabels[i]).join(', ');
     return 'Задачи на $names';
+  }
+
+  Map<String, IconData> get _iconsByCategoryId => {
+        for (final c in _categories) c.id: c.icon,
+      };
+
+  List<({SafeScheduleEvent event, int dayIndex})> _taskRowsForSelectedDays() {
+    final selected = _selectedDayIndices.toSet();
+    if (selected.isEmpty) return [];
+    final out = <({SafeScheduleEvent event, int dayIndex})>[];
+    for (final e in widget.safeProvider.data.scheduleEvents) {
+      for (final d in e.dayIndices) {
+        if (selected.contains(d)) {
+          out.add((event: e, dayIndex: d));
+        }
+      }
+    }
+    out.sort((a, b) {
+      final aM = a.event.hour * 60 + a.event.minute;
+      final bM = b.event.hour * 60 + b.event.minute;
+      return aM.compareTo(bM);
+    });
+    return out;
+  }
+
+  Future<void> _deleteTaskRow(SafeScheduleEvent event, int dayIndex) async {
+    await widget.safeProvider.removeScheduleDayFromEvent(event, dayIndex);
+    if (!mounted) return;
+    final idx = _editingEventIndex;
+    if (idx != null) {
+      final events = widget.safeProvider.data.scheduleEvents;
+      if (idx >= events.length) {
+        setState(() => _editingEventIndex = null);
+      }
+    }
   }
 
   Future<void> _pickTime() async {
@@ -199,7 +240,12 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
           behavior: SnackBarBehavior.floating,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          margin: EdgeInsets.fromLTRB(
+            14,
+            MediaQuery.of(context).padding.top + 8,
+            14,
+            0,
+          ),
           duration: const Duration(milliseconds: 1800),
         ),
       );
@@ -209,14 +255,13 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  void _saveEvent() {
-    final days = _selectedDayIndices;
+  SafeScheduleEvent? _eventFromForm(List<int> days) {
     if (days.isEmpty) {
       _showFeedback(
         message: 'Выберите хотя бы один день недели.',
         success: false,
       );
-      return;
+      return null;
     }
 
     final categories = _categories;
@@ -225,7 +270,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
         message: 'Нет доступных категорий для добавления.',
         success: false,
       );
-      return;
+      return null;
     }
 
     final catIndex =
@@ -241,7 +286,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     final r = int.tryParse(_rewardController.text.trim());
     final reward = (r != null && r > 0) ? r : 50;
 
-    final newEvent = SafeScheduleEvent(
+    return SafeScheduleEvent(
       dayIndices: days,
       categoryId: cat.id,
       subcategoryTitle: sub.title,
@@ -249,7 +294,9 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
       minute: _eventTime.minute,
       rewardMH: reward,
     );
+  }
 
+  bool _persistEvent(SafeScheduleEvent newEvent, {required String successMessage}) {
     final list =
         List<SafeScheduleEvent>.from(widget.safeProvider.data.scheduleEvents);
     final idx = _editingEventIndex;
@@ -263,17 +310,33 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
               'На это время уже запланировано другое событие. Укажите другое время.',
           success: false,
         );
-        return;
+        return false;
       }
     }
     list.add(newEvent);
     _editingEventIndex = null;
     widget.safeProvider.setScheduleEvents(list);
     widget.onSaved?.call();
+    _showFeedback(message: successMessage, success: true);
+    return true;
+  }
 
-    _showFeedback(
-      message: 'Событие успешно сохранено.',
-      success: true,
+  void _saveEvent() {
+    final newEvent = _eventFromForm(_selectedDayIndices);
+    if (newEvent == null) return;
+    _persistEvent(
+      newEvent,
+      successMessage: 'Событие успешно сохранено.',
+    );
+  }
+
+  void _addForSevenDays() {
+    final newEvent = _eventFromForm(List.generate(7, (i) => i));
+    if (newEvent == null) return;
+    setState(() => _selectedDays = List.filled(7, true));
+    _persistEvent(
+      newEvent,
+      successMessage: 'Событие добавлено на все 7 дней недели.',
     );
   }
 
@@ -344,27 +407,39 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                 Row(
                   children: List.generate(7, (i) {
                     final selected = _selectedDays[i];
-                    return Padding(
-                      padding: EdgeInsets.only(right: i < 6 ? 8 : 0),
-                      child: Material(
-                        color: selected ? _green : Colors.white.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          onTap: () => _toggleDay(i),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: LeesneelLayout.gutter,
-                              vertical: 10,
-                            ),
-                            child: Text(
-                              _dayLabels[i],
-                              style: theme.textTheme.labelLarge?.copyWith(
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: i < 6 ? 6 : 0),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _toggleDay(i),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              decoration: BoxDecoration(
                                 color: selected
-                                    ? Colors.black
-                                    : Colors.white.withOpacity(0.8),
-                                fontWeight:
-                                    selected ? FontWeight.w600 : FontWeight.w500,
+                                    ? _green.withOpacity(0.12)
+                                    : Colors.white.withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: selected
+                                      ? _green
+                                      : Colors.white.withOpacity(0.15),
+                                  width: selected ? 1.5 : 1,
+                                ),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              alignment: Alignment.center,
+                              child: Text(
+                                _dayLabels[i],
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: selected
+                                      ? _green
+                                      : Colors.white.withOpacity(0.8),
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
                               ),
                             ),
                           ),
@@ -374,9 +449,18 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                   }),
                 ),
                 const SizedBox(height: 24),
-                // Задачи на [день/дни]
                 Text(
                   _tasksTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ..._buildExistingTasksSection(theme),
+                const SizedBox(height: 20),
+                Text(
+                  '+ Добавить событие',
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -493,36 +577,158 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
               ],
             ),
           ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-              LeesneelLayout.gutter,
-              8,
-              LeesneelLayout.gutter,
-              24,
-            ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _saveEvent,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _green,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text('Сохранить событие'),
+              _buildStickyFormActions(theme),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Кнопка «на 7 дней» — только если у каждого выбранного дня уже есть события.
+  bool get _showAddForSevenDaysButton {
+    final selected = _selectedDayIndices;
+    if (selected.isEmpty) return false;
+    final events = widget.safeProvider.data.scheduleEvents;
+    return selected.every(
+      (day) => events.any((e) => e.dayIndices.contains(day)),
+    );
+  }
+
+  Widget _buildStickyFormActions(ThemeData theme) {
+    final showAddSeven = _showAddForSevenDaysButton;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        LeesneelLayout.gutter,
+        8,
+        LeesneelLayout.gutter,
+        24,
+      ),
+      decoration: BoxDecoration(
+        color: _surfaceColor,
+        border: Border(
+          top: BorderSide(color: Colors.white.withOpacity(0.08)),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showAddSeven) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _addForSevenDays,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Добавить на 7 дней'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _green,
+                  side: const BorderSide(color: _green),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
-            ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _saveEvent,
+              style: FilledButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text('Сохранить график'),
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildExistingTasksSection(ThemeData theme) {
+    final rows = _taskRowsForSelectedDays();
+    if (rows.isEmpty) {
+      return [
+        Text(
+          'Нет запланированных задач',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.white.withOpacity(0.45),
+          ),
+        ),
+      ];
+    }
+    return rows
+        .map((row) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _buildTaskTile(theme, row.event, row.dayIndex),
+            ))
+        .toList();
+  }
+
+  Widget _buildTaskTile(
+    ThemeData theme,
+    SafeScheduleEvent event,
+    int dayIndex,
+  ) {
+    final icon =
+        _iconsByCategoryId[event.categoryId] ?? Icons.event_rounded;
+    return Material(
+      color: Colors.white.withOpacity(0.06),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: Colors.white.withOpacity(0.75)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.subcategoryTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatTime(
+                      TimeOfDay(hour: event.hour, minute: event.minute),
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withOpacity(0.55),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '${event.rewardMH} МН',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: _green,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded),
+              color: const Color(0xFFE85D5D),
+              tooltip: 'Удалить',
+              onPressed: () => _deleteTaskRow(event, dayIndex),
+            ),
+          ],
         ),
       ),
     );
