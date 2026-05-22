@@ -1,6 +1,10 @@
 # leesneel
 
-A new Flutter project.
+Flutter-приложение Leesneel (Атлет / Регулятор).
+
+## Архитектура (семья, сессия, sync)
+
+Подробная документация для разработки и агентов: **[docs/FAMILY_SYNC.md](docs/FAMILY_SYNC.md)** — потоки, ключи SharedPreferences, dev/prod, карта файлов, контракт сервера.
 
 ## Запуск на macOS
 

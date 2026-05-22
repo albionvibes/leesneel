@@ -6,7 +6,6 @@ import '../models/user_profile.dart';
 
 const String _keyProfile = 'user_profile';
 
-/// Сохранение и загрузка профиля пользователя (после онбординга).
 class UserRepository {
   UserRepository({SharedPreferences? prefs}) : _prefs = prefs;
 
@@ -19,7 +18,7 @@ class UserRepository {
     final json = (await _storage).getString(_keyProfile);
     if (json == null) return null;
     try {
-      return UserProfile.fromJson(
+      return UserProfile.tryFromJson(
         Map<String, dynamic>.from(jsonDecode(json) as Map),
       );
     } catch (_) {

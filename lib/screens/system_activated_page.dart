@@ -3,12 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/onboarding_data.dart';
 import '../models/user_profile.dart';
-import '../providers/bottom_nav_provider.dart';
-import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/dots_indicator.dart';
 import '../widgets/leesneel_content_inset.dart';
-import 'main_screen.dart';
 
 /// 6/6 — Система активирована: приветствие и переход в приложение.
 class SystemActivatedPage extends StatelessWidget {
@@ -170,29 +167,25 @@ class SystemActivatedPage extends StatelessWidget {
                     ),
                   ),
                   onPressed: () async {
-                    await context
-                        .read<UserProvider>()
-                        .completeOnboarding(data.toProfile());
-                    if (!context.mounted) return;
-                    final openScheduleTab = data.role == AppRole.regulator;
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        builder: (_) => MultiProvider(
-                          providers: [
-                            ChangeNotifierProvider<BottomNavProvider>(
-                              create: (_) => BottomNavProvider(
-                                initialIndex: openScheduleTab ? 1 : null,
-                              ),
-                            ),
-                            ChangeNotifierProvider<SafeProvider>(
-                              create: (_) => SafeProvider()..load(),
-                            ),
-                          ],
-                          child: const MainScreen(),
+                    if (!data.hasFamilyLink) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Связка семьи обязательна. Вернитесь к шагу с ключом.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: Color(0xFF0D1016),
                         ),
-                      ),
-                      (_) => false,
-                    );
+                      );
+                      return;
+                    }
+                    final profile = data.toProfile();
+                    await context.read<UserProvider>().completeOnboarding(
+                          profile,
+                          openScheduleTab: data.role == AppRole.regulator,
+                        );
+                    if (!context.mounted) return;
+                    Navigator.of(context).popUntil((route) => route.isFirst);
                   },
                   child: data.role == AppRole.regulator
                       ? Row(

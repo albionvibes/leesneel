@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/onboarding_data.dart';
+import '../models/user_profile.dart';
 import '../widgets/leesneel_content_inset.dart';
 import '../widgets/dots_indicator.dart';
 import 'account_linking_page.dart';
@@ -35,7 +36,13 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
 
     final isContinueEnabled =
         _selectedCompanionId != null && _nameController.text.trim().isNotEmpty;
-    const nameQuestion = 'Как зовут родителя Чемпиона?';
+    final isAthlete = widget.data.role == AppRole.athlete;
+    final nameQuestion = isAthlete
+        ? (_selectedCompanionId == 'nilli'
+            ? 'Как тебя зовут, Чемпионка?'
+            : 'Как тебя зовут, Чемпион?')
+        : 'Как зовут родителя Чемпиона?';
+    final nameHint = isAthlete ? 'Твоё имя' : 'Имя родителя';
 
     return Scaffold(
       body: LeesneelContentInset(
@@ -132,7 +139,7 @@ class _CompanionSelectionPageState extends State<CompanionSelectionPage> {
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Имя родителя',
+                  hintText: nameHint,
                   hintStyle: TextStyle(
                     color: Colors.white.withOpacity(0.4),
                   ),

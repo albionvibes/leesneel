@@ -11,7 +11,11 @@ import '../models/safe_dashboard_data.dart';
 import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
 import '../providers/safe_provider.dart';
+import '../config/app_environment.dart';
 import '../providers/user_provider.dart';
+import '../repositories/safe_repository.dart';
+import '../widgets/dev_tools_sheet.dart';
+import '../widgets/profile_invite_key_card.dart';
 import '../widgets/chart_schedule_view.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
@@ -35,9 +39,8 @@ class MainScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final user = context.watch<UserProvider>();
     final profile = user.profile;
-    // После signOut() profile становится null — сразу показываем экран входа, без чёрного кадра.
     if (profile == null) {
-      return const RoleSelectionPage();
+      return const SizedBox.shrink();
     }
     final green = theme.colorScheme.primary;
     final nav = context.watch<BottomNavProvider>();
@@ -422,6 +425,7 @@ class MainScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       CircleAvatar(
                         radius: 28,
@@ -464,23 +468,22 @@ class MainScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                      ProfileInviteKeyLine(profile: profile),
                     ],
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 32),
-          if (profile.isAthlete) ...[
+          const SizedBox(height: 16),
+          if (AppConfig.isDev) ...[
             OutlinedButton.icon(
-              onPressed: () => _onResetAthleteSafe(context),
-              icon: const Icon(Icons.restart_alt_rounded, size: 20),
-              label: const Text('Сбросить данные сейфа'),
+              onPressed: () => showDevToolsSheet(context),
+              icon: const Icon(Icons.developer_mode_rounded, size: 20),
+              label: const Text('Dev: сменить аккаунт'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFCA5A5),
-                side: BorderSide(
-                  color: const Color(0xFFEF4444).withOpacity(0.5),
-                ),
+                foregroundColor: const Color(0xFF16FF76),
+                side: BorderSide(color: Colors.white.withOpacity(0.3)),
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -489,9 +492,8 @@ class MainScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          // Кнопка «Выйти»
           OutlinedButton.icon(
-            onPressed: () => context.read<UserProvider>().signOut(),
+            onPressed: () => _onSignOut(context),
             icon: const Icon(Icons.logout_rounded, size: 20),
             label: const Text('Выйти'),
             style: OutlinedButton.styleFrom(
@@ -1771,41 +1773,48 @@ class MainScreen extends StatelessWidget {
     return '$d.$m $h:$min';
   }
 
-  Future<void> _onResetAthleteSafe(BuildContext context) async {
-    final ok = await showDialog<bool>(
+  Future<void> _onSignOut(BuildContext context) async {
+    final profile = context.read<UserProvider>().profile;
+    final familyId = profile?.familyId;
+
+    final clearSafe = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF0D1016),
         title: const Text(
-          'Сбросить данные сейфа?',
+          'Выйти из аккаунта',
           style: TextStyle(color: Colors.white),
         ),
         content: Text(
-          'Будут сброшены Монеты Нила, стрик, PRO и связанные счетчики.',
+          familyId != null && familyId.isNotEmpty
+              ? 'Данные семьи (сейф, расписание) останутся на устройстве. '
+                  'Можно очистить их при выходе.'
+              : 'Выйти из аккаунта? Профиль останется на устройстве — можно войти снова.',
           style: TextStyle(color: Colors.white.withOpacity(0.8)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
+            child: const Text('Выйти'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
+          if (familyId != null && familyId.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Выйти и очистить сейф'),
             ),
-            child: const Text('Сбросить'),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: const Text('Отмена'),
           ),
         ],
       ),
     );
-    if (ok != true || !context.mounted) return;
-    await context.read<SafeProvider>().resetAllToDefaults();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Данные сейфа сброшены до дефолтных.')),
-    );
+    if (clearSafe == null || !context.mounted) return;
+
+    if (clearSafe == true && familyId != null && familyId.isNotEmpty) {
+      await SafeRepository(familyId: familyId).clearAll();
+    }
+    await context.read<UserProvider>().signOut();
   }
 
   void _openNeilAcademy(BuildContext context, UserProfile profile) {

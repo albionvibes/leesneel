@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../config/app_environment.dart';
+import '../providers/safe_provider.dart';
+import '../providers/user_provider.dart';
+import '../repositories/dev_account_repository.dart';
+
+Future<void> showDevToolsSheet(BuildContext context) async {
+  if (!AppConfig.isDev) return;
+
+  final devRepo = DevAccountRepository();
+  final accounts = await devRepo.listAccounts();
+  if (!context.mounted) return;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF0D1016),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) {
+      final user = context.read<UserProvider>();
+      final activeId = user.profile?.userId;
+
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.55,
+        minChildSize: 0.35,
+        maxChildSize: 0.9,
+        builder: (_, scrollController) {
+          return SafeArea(
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              children: [
+                Text(
+                  'Dev: тестовые аккаунты',
+                  style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Каждый онбординг = новый userId и familyId. '
+                  '«Выйти» — выход без удаления; удаление — иконка корзины.',
+                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                        color: Colors.white54,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                if (accounts.isEmpty)
+                  const Text(
+                    'Нет сохранённых аккаунтов.',
+                    style: TextStyle(color: Colors.white70),
+                  )
+                else
+                  ...accounts.map((a) {
+                    final isActive = a.userId == activeId;
+                    final shortUser = a.userId.length > 12
+                        ? '…${a.userId.substring(a.userId.length - 8)}'
+                        : a.userId;
+                    final shortFamily = a.familyId.length > 16
+                        ? '…${a.familyId.substring(a.familyId.length - 10)}'
+                        : a.familyId;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${a.roleTitle}: ${a.displayName}',
+                        style: TextStyle(
+                          color:
+                              isActive ? const Color(0xFF16FF76) : Colors.white,
+                          fontWeight:
+                              isActive ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'user $shortUser · family $shortFamily',
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 11,
+                        ),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isActive)
+                            const Icon(
+                              Icons.check,
+                              color: Color(0xFF16FF76),
+                              size: 20,
+                            ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.white38,
+                              size: 20,
+                            ),
+                            onPressed: () async {
+                              await user.deleteDevAccount(a.userId);
+                              if (sheetContext.mounted) {
+                                Navigator.of(sheetContext).pop();
+                                showDevToolsSheet(context);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      onTap: isActive
+                          ? null
+                          : () async {
+                              await user.activateDevAccount(a.userId);
+                              if (sheetContext.mounted) {
+                                Navigator.of(sheetContext).pop();
+                              }
+                            },
+                    );
+                  }),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    final familyId = user.profile?.familyId ?? '';
+                    final shortFamily = familyId.length > 16
+                        ? '…${familyId.substring(familyId.length - 10)}'
+                        : familyId;
+                    final ok = await showDialog<bool>(
+                      context: sheetContext,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: const Color(0xFF0D1016),
+                        title: const Text(
+                          'Сбросить сейф?',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        content: Text(
+                          familyId.isNotEmpty
+                              ? 'Семья $shortFamily: Монеты Нила, стрик, PRO, '
+                                  'контракты, расписание и локальные фото вкладов — '
+                                  'как после первого входа.'
+                              : 'Монеты Нила, контракты и прочие данные сейфа — '
+                                  'как после первого входа.',
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.8),
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Отмена'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFEF4444),
+                            ),
+                            child: const Text('Сбросить'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok != true || !context.mounted) return;
+                    await context.read<SafeProvider>().resetAllToDefaults();
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Сейф сброшен до дефолта'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFCA5A5),
+                    side: BorderSide(
+                      color: const Color(0xFFEF4444).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Сбросить сейф (NC, контракты…)'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    await user.startNewDevOnboarding();
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
+                  child: const Text('Новый онбординг'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}

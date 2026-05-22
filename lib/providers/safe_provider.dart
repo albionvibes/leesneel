@@ -13,8 +13,8 @@ import '../repositories/safe_repository.dart';
 
 /// Данные вкладки «Сейф». Загружаются при старте; обновляются при действиях пользователя.
 class SafeProvider with ChangeNotifier {
-  SafeProvider({SafeRepository? repository})
-    : _repository = repository ?? SafeRepository();
+  SafeProvider({SafeRepository? repository, String? familyId})
+      : _repository = repository ?? SafeRepository(familyId: familyId);
 
   final SafeRepository _repository;
 
@@ -585,11 +585,12 @@ class SafeProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Полный сброс сейфа до дефолтных значений.
+  /// Полный сброс сейфа до дефолтных значений (NC, контракты, расписание, фото).
   Future<void> resetAllToDefaults() async {
     await _deleteAllAuditProofStorage();
-    await _repository.clearAll();
+    await _repository.clearAll(includeLegacy: true);
     _data = SafeDashboardData();
+    await _repository.save(_data);
     notifyListeners();
   }
 
