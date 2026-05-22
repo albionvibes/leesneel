@@ -120,6 +120,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
   }
 
   bool _isDepositCategoryUnlocked(SafeDashboardData data, String categoryId) {
+    if (!data.hasContributionCostSetup) return false;
     final cat = _categoriesForChampion(data)
         .cast<DepositCategory?>()
         .firstWhere((c) => c?.id == categoryId, orElse: () => null);
@@ -194,7 +195,15 @@ class _SafeTabContentState extends State<SafeTabContent> {
     final data = safe.data;
     _clampContractPageIndex(data);
     final openId = _openCategoryId;
-    if (openId != null) {
+    if (openId != null && !widget.isRegulator && !data.hasContributionCostSetup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _openCategoryId == openId) {
+          setState(() => _openCategoryId = null);
+        }
+      });
+    }
+    if (openId != null &&
+        (widget.isRegulator || data.hasContributionCostSetup)) {
       return AthleteSportEventsPage(
         companionId: widget.companionId,
         categoryId: openId,
@@ -525,6 +534,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
     SafeDashboardData data,
   ) {
     final cats = _categoriesForChampion(data);
+    final costReady = data.hasContributionCostSetup;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -538,11 +548,14 @@ class _SafeTabContentState extends State<SafeTabContent> {
       itemCount: cats.length,
       itemBuilder: (context, index) {
         final cat = cats[index];
+        final unlocked =
+            costReady && _isDepositCategoryUnlocked(data, cat.id);
         return _DepositTypeButton(
           icon: cat.icon,
           label: championSafeDepositButtonLabel(cat),
           accentColor: depositCategorySafeAccentColor(cat.id),
           labelMaxLines: 2,
+          enabled: unlocked,
           onTap: () => _onChampionCategoryTap(context, data, cat.id),
         );
       },
@@ -554,6 +567,10 @@ class _SafeTabContentState extends State<SafeTabContent> {
     SafeDashboardData data,
     String categoryId,
   ) {
+    if (!data.hasContributionCostSetup) {
+      _showContributionCostNotConfiguredDialog(context);
+      return;
+    }
     if (!_isDepositCategoryUnlocked(data, categoryId)) {
       final cats = _categoriesForChampion(data);
       _showDepositLockedDialog(
@@ -563,6 +580,89 @@ class _SafeTabContentState extends State<SafeTabContent> {
       return;
     }
     setState(() => _openCategoryId = categoryId);
+  }
+
+  void _showContributionCostNotConfiguredDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: const Color(0xFF0B1020),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LeesneelLayout.gutter,
+              24,
+              LeesneelLayout.gutter,
+              18,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF241E18),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFB38649).withOpacity(0.35),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.lock_outline_rounded,
+                    color: Color(0xFFB38649),
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Вклады пока недоступны',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Попроси Регулятора (родителя) открыть «Настроить стоимость вкладов» и нажать «Сохранить». После этого ты сможешь выбирать вклады.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: Colors.white.withOpacity(0.72),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(color: Colors.white.withOpacity(0.22)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      'Понятно',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showDepositLockedDialog(
@@ -1326,6 +1426,7 @@ class _DepositTypeButton extends StatelessWidget {
     required this.accentColor,
     required this.onTap,
     this.labelMaxLines = 1,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -1333,55 +1434,64 @@ class _DepositTypeButton extends StatelessWidget {
   final Color accentColor;
   final VoidCallback onTap;
   final int labelMaxLines;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _GlassCard(
-      padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: accentColor.withOpacity(0.28), width: 1),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  accentColor.withOpacity(0.12),
-                  accentColor.withOpacity(0.04),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.65, 1.0],
+    final accent = enabled ? accentColor : accentColor.withOpacity(0.45);
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: _GlassCard(
+        padding: EdgeInsets.zero,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withOpacity(0.28), width: 1),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    accent.withOpacity(0.12),
+                    accent.withOpacity(0.04),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.65, 1.0],
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                Icon(icon, color: accentColor, size: 18),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: labelMaxLines,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.start,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: accentColor,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                      height: 1.12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  Icon(
+                    enabled ? icon : Icons.lock_outline_rounded,
+                    color: accent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: labelMaxLines,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.start,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        height: 1.12,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
