@@ -29,6 +29,9 @@ import 'role_selection_page.dart';
 import 'athlete_neil_academy_page.dart';
 import 'regulator_neil_academy_page.dart';
 
+/// Результат диалога «Стоимость контракта» (кроме отмены и числа МН).
+enum _ContractCostDialogResult { reject }
+
 /// Главный экран приложения — Рынок наград (показывается после онбординга).
 /// Индекс вкладки хранится в [BottomNavProvider].
 class MainScreen extends StatelessWidget {
@@ -1165,7 +1168,7 @@ class MainScreen extends StatelessWidget {
               disabledBackgroundColor: green.withOpacity(0.35),
               disabledForegroundColor: Colors.black.withOpacity(0.7),
             ),
-            child: Text(isRegulator ? 'Подтвердить' : 'Ожидает'),
+            child: Text(isRegulator ? 'Проверить' : 'Ожидает'),
           ),
         ],
       ),
@@ -1178,14 +1181,29 @@ class MainScreen extends StatelessWidget {
     required int requestIndex,
     required ContractRequestItem request,
   }) async {
-    final target = await _promptTargetCoinsForContract(
+    final outcome = await _promptTargetCoinsForContract(
       context,
       rewardName: request.rewardName,
     );
-    if (!context.mounted || target == null) return;
+    if (!context.mounted || outcome == null) return;
+    if (outcome == _ContractCostDialogResult.reject) {
+      final ok = await safe.rejectContractRequest(requestIndex: requestIndex);
+      if (!context.mounted) return;
+      if (ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Запрос на контракт «${request.rewardName}» отклонён.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (outcome is! int) return;
     final ok = await safe.confirmContractRequest(
       requestIndex: requestIndex,
-      targetCoins: target,
+      targetCoins: outcome,
     );
     if (!context.mounted) return;
     if (ok) {
@@ -1199,23 +1217,39 @@ class MainScreen extends StatelessWidget {
     }
   }
 
-  Future<int?> _promptTargetCoinsForContract(
+  Future<Object?> _promptTargetCoinsForContract(
     BuildContext context, {
     required String rewardName,
   }) async {
     final controller = TextEditingController();
-    final result = await showDialog<int>(
+    const rejectRed = Color(0xFFE53935);
+    final result = await showDialog<Object>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: const Color(0xFF0D1016),
-          title: const Text(
-            'Стоимость контракта',
-            style: TextStyle(color: Colors.white),
+          title: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Стоимость контракта',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                icon: const Icon(Icons.close_rounded),
+                color: Colors.white.withOpacity(0.72),
+                tooltip: 'Закрыть',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              ),
+            ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 rewardName,
@@ -1247,27 +1281,43 @@ class MainScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(
+                        _ContractCostDialogResult.reject,
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: rejectRed,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: const Text('Отказаться'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        final n = int.tryParse(controller.text.trim());
+                        if (n != null && n >= 1) {
+                          Navigator.of(dialogContext).pop(n);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF16FF76),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: const Text('На рынок'),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Отмена'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final n = int.tryParse(controller.text.trim());
-                if (n != null && n >= 1) {
-                  Navigator.of(dialogContext).pop(n);
-                }
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF16FF76),
-                foregroundColor: Colors.black,
-              ),
-              child: const Text('На рынок'),
-            ),
-          ],
         );
       },
     );

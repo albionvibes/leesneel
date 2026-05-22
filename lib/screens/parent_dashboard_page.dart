@@ -510,7 +510,9 @@ class _SafeTabContentState extends State<SafeTabContent> {
               ? '${data.contractsCount}'
               : '(Нет)',
           borderColor: _green,
-          onTap: () {},
+          onTap: () {
+            context.read<BottomNavProvider>().currentIndex = 3;
+          },
         ),
         _DashboardTile(
           icon: Icons.assignment_outlined,
@@ -522,7 +524,9 @@ class _SafeTabContentState extends State<SafeTabContent> {
           countBadge: data.pendingDepositsCount > 0
               ? data.pendingDepositsCount
               : null,
-          onTap: () {},
+          onTap: () {
+            context.read<BottomNavProvider>().currentIndex = 2;
+          },
         ),
       ],
     );

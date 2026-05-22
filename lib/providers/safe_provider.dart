@@ -535,6 +535,17 @@ class SafeProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Отклонить запрос атлета без публикации на рынке.
+  Future<bool> rejectContractRequest({required int requestIndex}) async {
+    final pending = _data.pendingContractRequests;
+    if (requestIndex < 0 || requestIndex >= pending.length) return false;
+    final nextPending = [...pending]..removeAt(requestIndex);
+    _data = _data.copyWith(pendingContractRequests: nextPending);
+    await _repository.save(_data);
+    notifyListeners();
+    return true;
+  }
+
   /// Подтвердить запрос атлета: убрать из очереди и выложить контракт на рынок.
   Future<bool> confirmContractRequest({
     required int requestIndex,
