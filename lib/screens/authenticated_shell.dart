@@ -5,6 +5,7 @@ import '../providers/bottom_nav_provider.dart';
 import '../providers/family_provider.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
+import '../widgets/notification_sync_listener.dart';
 import 'main_screen.dart';
 
 /// Основное приложение после онбординга (профиль — из корневого [UserProvider]).
@@ -31,7 +32,9 @@ class AuthenticatedShell extends StatelessWidget {
           create: (_) => SafeProvider(familyId: familyId)..load(),
         ),
       ],
-      child: const MainScreen(),
+      child: const NotificationSyncListener(
+        child: MainScreen(),
+      ),
     );
   }
 }

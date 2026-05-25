@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import 'notifications/local_notifications_service.dart';
 import 'providers/user_provider.dart';
 import 'screens/authenticated_shell.dart';
 import 'screens/role_selection_page.dart';
 import 'widgets/leesneel_background.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LocalNotificationsService.instance.initialize();
   runApp(const LeesneelApp());
 }
 

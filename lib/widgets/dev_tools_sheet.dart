@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_environment.dart';
+import '../notifications/schedule_reminder_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 import '../repositories/dev_account_repository.dart';
@@ -118,6 +119,35 @@ Future<void> showDevToolsSheet(BuildContext context) async {
                             },
                     );
                   }),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ScheduleReminderScheduler.scheduleTestReminder(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Тестовый пуш от '
+                            '${companionId == 'nilli' ? 'Нилли' : 'Нила'} '
+                            'через ~5 сек. Сверните приложение.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF16FF76),
+                    side: BorderSide(
+                      color: const Color(0xFF16FF76).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push (через 5 сек)'),
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () async {
