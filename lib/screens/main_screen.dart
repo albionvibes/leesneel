@@ -881,7 +881,11 @@ class MainScreen extends StatelessWidget {
     };
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
     final approvedHistory = data.auditHistory
-        .where((entry) => entry.decision == AuditDecision.approved)
+        .where(
+          (entry) =>
+              entry.isDailySummary ||
+              entry.decision == AuditDecision.approved,
+        )
         .toList();
     final isRegulator = profile.isRegulator;
 
@@ -1516,6 +1520,10 @@ class MainScreen extends StatelessWidget {
     required ThemeData theme,
     required AuditHistoryEntry entry,
   }) {
+    if (entry.isDailySummary) {
+      return _buildDailySummaryHistoryCard(theme: theme, entry: entry);
+    }
+
     final color = const Color(0xFF22C55E);
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
@@ -1573,6 +1581,83 @@ class MainScreen extends StatelessWidget {
               'Выполнено',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailySummaryHistoryCard({
+    required ThemeData theme,
+    required AuditHistoryEntry entry,
+  }) {
+    final percent = entry.completionPercent ?? 0;
+    final summaryDate = entry.summaryForDateIso ?? '';
+    final sentLabel = _requestDateLabel(entry.decidedAtIso);
+    return GlassCard(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Отчёт за вчера',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  summaryDate.isNotEmpty
+                      ? 'День: $summaryDate · $percent% плановых вкладов'
+                      : '$percent% плановых вкладов',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.65),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Пуш отправлен: $sentLabel',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.55),
+                  ),
+                ),
+                if (entry.notificationBody != null &&
+                    entry.notificationBody!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    entry.notificationBody!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withOpacity(0.5),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F2B1A),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                color: const Color(0xFF22C55E).withOpacity(0.45),
+              ),
+            ),
+            child: Text(
+              '$percent%',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: const Color(0xFF22C55E),
                 fontWeight: FontWeight.w700,
               ),
             ),

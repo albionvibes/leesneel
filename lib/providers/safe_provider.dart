@@ -9,6 +9,9 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
+import '../notifications/companion_notification_copy.dart';
+import '../notifications/daily_summary_scheduler.dart';
+import '../notifications/yesterday_completion_stats.dart';
 import '../repositories/safe_repository.dart';
 
 /// Данные вкладки «Сейф». Загружаются при старте; обновляются при действиях пользователя.
@@ -812,6 +815,66 @@ class SafeProvider with ChangeNotifier {
     final m = dt.month.toString().padLeft(2, '0');
     final d = dt.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
+  }
+
+  /// После 09:00: пересчёт за вчера, push и запись в историю аудита.
+  Future<void> catchUpDailySummaryIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (!DailySummaryScheduler.isPastTodaySummaryTime()) return;
+
+    final yesterday = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
+    final yesterdayIso = _isoDate(yesterday);
+    if (_data.lastDailySummarySentForDateIso == yesterdayIso) return;
+
+    final stats = YesterdayCompletionStats.compute(_data, forDate: yesterday);
+    if (stats == null || stats.plannedCount == 0) return;
+
+    final body = CompanionNotificationCopy.dailySummaryBody(
+      companionId: companionId,
+      completionPercent: stats.completionPercent,
+      isRegulator: isRegulator,
+    );
+
+    await DailySummaryScheduler.showNow(
+      companionId: companionId,
+      isRegulator: isRegulator,
+      completionPercent: stats.completionPercent,
+    );
+
+    _recordDailySummaryAudit(
+      summaryForDateIso: yesterdayIso,
+      completionPercent: stats.completionPercent,
+      notificationBody: body,
+      sentAt: DateTime.now(),
+    );
+    _data = _data.copyWith(lastDailySummarySentForDateIso: yesterdayIso);
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  void _recordDailySummaryAudit({
+    required String summaryForDateIso,
+    required int completionPercent,
+    required String notificationBody,
+    required DateTime sentAt,
+  }) {
+    final entry = AuditHistoryEntry(
+      kind: AuditHistoryEntryKind.dailySummary,
+      categoryId: '',
+      subcategoryTitle: '',
+      dayIndex: 0,
+      hour: 0,
+      minute: 0,
+      rewardMH: 0,
+      decidedAtIso: sentAt.toIso8601String(),
+      decision: AuditDecision.approved,
+      summaryForDateIso: summaryForDateIso,
+      completionPercent: completionPercent,
+      notificationBody: notificationBody,
+    );
+    _data = _data.copyWith(auditHistory: [entry, ..._data.auditHistory]);
   }
 
   void _appendAuditHistoryEntry({

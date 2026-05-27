@@ -91,6 +91,7 @@ class SafeDashboardData {
     this.scheduleSlotPhotoUploadedKeys = const [],
     Map<String, String>? scheduleSlotProofPhotoPaths,
     this.auditHistory = const [],
+    this.lastDailySummarySentForDateIso,
   }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
   /// Баланс в Монетах Нила (NC).
@@ -146,8 +147,11 @@ class SafeDashboardData {
   Map<String, String> get scheduleSlotProofPhotoPaths =>
       _scheduleSlotProofPhotoPaths ?? const {};
 
-  /// История решений аудита по слотам (подтверждено/отклонено).
+  /// История решений аудита по слотам (подтверждено/отклонено) и ежедневных саммари.
   final List<AuditHistoryEntry> auditHistory;
+
+  /// Дата (yyyy-mm-dd), за которую уже отправлен/зафиксирован утренний отчёт.
+  final String? lastDailySummarySentForDateIso;
 
   static const Object _unset = Object();
 
@@ -168,6 +172,7 @@ class SafeDashboardData {
     List<String>? scheduleSlotPhotoUploadedKeys,
     Map<String, String>? scheduleSlotProofPhotoPaths,
     List<AuditHistoryEntry>? auditHistory,
+    Object? lastDailySummarySentForDateIso = _unset,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -200,6 +205,12 @@ class SafeDashboardData {
       scheduleSlotProofPhotoPaths:
           scheduleSlotProofPhotoPaths ?? _scheduleSlotProofPhotoPaths,
       auditHistory: auditHistory ?? this.auditHistory,
+      lastDailySummarySentForDateIso: identical(
+            lastDailySummarySentForDateIso,
+            _unset,
+          )
+          ? this.lastDailySummarySentForDateIso
+          : lastDailySummarySentForDateIso as String?,
     );
   }
 
@@ -223,6 +234,7 @@ class SafeDashboardData {
     'scheduleSlotProofPhotoPaths':
         _scheduleSlotProofPhotoPaths ?? const <String, String>{},
     'auditHistory': auditHistory.map((e) => e.toJson()).toList(),
+    'lastDailySummarySentForDateIso': lastDailySummarySentForDateIso,
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
@@ -296,6 +308,8 @@ class SafeDashboardData {
                 )
                 .toList()
           : [],
+      lastDailySummarySentForDateIso:
+          json['lastDailySummarySentForDateIso'] as String?,
     );
   }
 
@@ -317,8 +331,11 @@ class SafeDashboardData {
 
 enum AuditDecision { approved, rejected }
 
+enum AuditHistoryEntryKind { contribution, dailySummary }
+
 class AuditHistoryEntry {
   const AuditHistoryEntry({
+    this.kind = AuditHistoryEntryKind.contribution,
     required this.categoryId,
     required this.subcategoryTitle,
     required this.dayIndex,
@@ -328,7 +345,12 @@ class AuditHistoryEntry {
     this.submittedAtIso,
     required this.decidedAtIso,
     required this.decision,
+    this.summaryForDateIso,
+    this.completionPercent,
+    this.notificationBody,
   });
+
+  final AuditHistoryEntryKind kind;
 
   final String categoryId;
   final String subcategoryTitle;
@@ -340,7 +362,19 @@ class AuditHistoryEntry {
   final String decidedAtIso;
   final AuditDecision decision;
 
+  /// Календарный день, за который посчитан отчёт (yyyy-mm-dd).
+  final String? summaryForDateIso;
+
+  /// Доля выполненных плановых вкладов за [summaryForDateIso], 0–100.
+  final int? completionPercent;
+
+  /// Текст отправленного push-отчёта.
+  final String? notificationBody;
+
+  bool get isDailySummary => kind == AuditHistoryEntryKind.dailySummary;
+
   Map<String, dynamic> toJson() => {
+    'kind': kind.name,
     'categoryId': categoryId,
     'subcategoryTitle': subcategoryTitle,
     'dayIndex': dayIndex,
@@ -350,14 +384,22 @@ class AuditHistoryEntry {
     'submittedAtIso': submittedAtIso,
     'decidedAtIso': decidedAtIso,
     'decision': decision.name,
+    'summaryForDateIso': summaryForDateIso,
+    'completionPercent': completionPercent,
+    'notificationBody': notificationBody,
   };
 
   static AuditHistoryEntry fromJson(Map<String, dynamic> json) {
+    final kindRaw = json['kind'] as String? ?? 'contribution';
+    final kind = kindRaw == AuditHistoryEntryKind.dailySummary.name
+        ? AuditHistoryEntryKind.dailySummary
+        : AuditHistoryEntryKind.contribution;
     final decisionRaw = json['decision'] as String? ?? 'approved';
     final decision = decisionRaw == AuditDecision.rejected.name
         ? AuditDecision.rejected
         : AuditDecision.approved;
     return AuditHistoryEntry(
+      kind: kind,
       categoryId: json['categoryId'] as String? ?? '',
       subcategoryTitle: json['subcategoryTitle'] as String? ?? '',
       dayIndex: (json['dayIndex'] as num?)?.toInt() ?? 0,
@@ -367,6 +409,9 @@ class AuditHistoryEntry {
       submittedAtIso: json['submittedAtIso'] as String?,
       decidedAtIso: json['decidedAtIso'] as String? ?? '',
       decision: decision,
+      summaryForDateIso: json['summaryForDateIso'] as String?,
+      completionPercent: (json['completionPercent'] as num?)?.toInt(),
+      notificationBody: json['notificationBody'] as String?,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_environment.dart';
+import '../notifications/daily_summary_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
@@ -146,7 +147,66 @@ Future<void> showDevToolsSheet(BuildContext context) async {
                       color: const Color(0xFF16FF76).withOpacity(0.5),
                     ),
                   ),
-                  child: const Text('Тест push (через 5 сек)'),
+                  child: const Text('Тест push: за 3 ч (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ScheduleReminderScheduler.scheduleTestLastCall(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Тест last call от '
+                            '${companionId == 'nilli' ? 'Нилли' : 'Нила'} '
+                            'через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFCA5A5),
+                    side: BorderSide(
+                      color: const Color(0xFFFCA5A5).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: last call (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final profile = user.profile;
+                    final companionId = profile?.companionId ?? 'neil';
+                    final safe = context.read<SafeProvider>();
+                    await DailySummaryScheduler.scheduleTestSummary(
+                      companionId: companionId,
+                      isRegulator: profile?.isRegulator ?? false,
+                      data: safe.data,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест отчёта за вчера через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF93C5FD),
+                    side: BorderSide(
+                      color: const Color(0xFF93C5FD).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: отчёт за вчера (5 сек)'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(

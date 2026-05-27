@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../notifications/daily_summary_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 
-/// Синхронизирует локальные напоминания с графиком вкладов (только атлет).
+/// Синхронизирует локальные напоминания с графиком и утренний отчёт (атлет + регулятор).
 class NotificationSyncListener extends StatefulWidget {
   const NotificationSyncListener({super.key, required this.child});
 
@@ -53,21 +54,37 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final scheduleKey = jsonEncode(
       safe.data.scheduleEvents.map((e) => e.toJson()).toList(),
     );
+    final summaryKey = safe.data.lastDailySummarySentForDateIso ?? '';
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
     _syncInFlight = true;
 
-    final enabled = profile.isAthlete && safe.data.scheduleEvents.isNotEmpty;
+    final hasSchedule = safe.data.scheduleEvents.isNotEmpty;
+    final companionId = profile.companionId;
+    final isRegulator = profile.isRegulator;
 
-    ScheduleReminderScheduler.sync(
-      events: safe.data.scheduleEvents,
-      categories: safe.data.depositCategories,
-      companionId: profile.companionId,
-      enabled: enabled,
-    ).whenComplete(() {
+    Future.wait([
+      ScheduleReminderScheduler.sync(
+        events: safe.data.scheduleEvents,
+        categories: safe.data.depositCategories,
+        companionId: companionId,
+        enabled: profile.isAthlete && hasSchedule,
+      ),
+      DailySummaryScheduler.sync(
+        data: safe.data,
+        companionId: companionId,
+        isRegulator: isRegulator,
+        enabled: hasSchedule,
+      ),
+    ]).then((_) async {
+      await safe.catchUpDailySummaryIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+    }).whenComplete(() {
       if (mounted) _syncInFlight = false;
     });
   }
