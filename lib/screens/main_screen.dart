@@ -881,16 +881,13 @@ class MainScreen extends StatelessWidget {
     };
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
     final approvedHistory = data.auditHistory
-        .where(
-          (entry) =>
-              entry.isDailySummary ||
-              entry.decision == AuditDecision.approved,
-        )
+        .where((entry) => entry.decision == AuditDecision.approved)
         .toList();
+    final summaryHistory = data.dailySummaryHistory;
     final isRegulator = profile.isRegulator;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Column(
@@ -930,9 +927,12 @@ class MainScreen extends StatelessWidget {
                 labelColor: Colors.white,
                 unselectedLabelColor: Colors.white.withOpacity(0.5),
                 dividerColor: Colors.transparent,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 tabs: [
                   Tab(text: 'Текущие ${pendingRows.length}'),
                   Tab(text: 'История ${approvedHistory.length}'),
+                  Tab(text: 'Отчёты ${summaryHistory.length}'),
                 ],
               ),
             ),
@@ -951,6 +951,11 @@ class MainScreen extends StatelessWidget {
                   _buildAuditHistoryList(
                     theme: theme,
                     rows: approvedHistory,
+                    isRegulator: isRegulator,
+                  ),
+                  _buildDailySummaryHistoryList(
+                    theme: theme,
+                    rows: summaryHistory,
                     isRegulator: isRegulator,
                   ),
                 ],
@@ -1520,10 +1525,6 @@ class MainScreen extends StatelessWidget {
     required ThemeData theme,
     required AuditHistoryEntry entry,
   }) {
-    if (entry.isDailySummary) {
-      return _buildDailySummaryHistoryCard(theme: theme, entry: entry);
-    }
-
     final color = const Color(0xFF22C55E);
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
@@ -1590,13 +1591,70 @@ class MainScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildDailySummaryHistoryList({
+    required ThemeData theme,
+    required List<DailySummaryPushEntry> rows,
+    required bool isRegulator,
+  }) {
+    if (rows.isEmpty) {
+      return GlassCard(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.insights_rounded,
+              size: 40,
+              color: Colors.white.withOpacity(0.35),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Отчётов пока нет',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: Colors.white.withOpacity(0.85),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Каждое утро в 09:00 здесь сохраняется отчёт о выполнении '
+              'вкладов за вчера — основа для графиков продуктивности.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.6),
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: rows.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, i) =>
+          _buildDailySummaryHistoryCard(theme: theme, entry: rows[i]),
+    );
+  }
+
+  Color _completionColor(int percent) {
+    if (percent >= 100) return const Color(0xFF22C55E);
+    if (percent >= 51) return const Color(0xFF84CC16);
+    if (percent >= 1) return const Color(0xFFF59E0B);
+    return const Color(0xFFEF4444);
+  }
+
   Widget _buildDailySummaryHistoryCard({
     required ThemeData theme,
-    required AuditHistoryEntry entry,
+    required DailySummaryPushEntry entry,
   }) {
-    final percent = entry.completionPercent ?? 0;
-    final summaryDate = entry.summaryForDateIso ?? '';
-    final sentLabel = _requestDateLabel(entry.decidedAtIso);
+    final percent = entry.completionPercent;
+    final color = _completionColor(percent);
+    final summaryDate = entry.summaryForDateIso;
+    final sentLabel = _requestDateLabel(entry.sentAtIso);
+    final hasCounts = entry.plannedCount > 0;
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(14),
@@ -1616,9 +1674,9 @@ class MainScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  summaryDate.isNotEmpty
-                      ? 'День: $summaryDate · $percent% плановых вкладов'
-                      : '$percent% плановых вкладов',
+                  hasCounts
+                      ? 'День: $summaryDate · ${entry.completedCount} из ${entry.plannedCount} вкладов'
+                      : 'День: $summaryDate · $percent% плановых вкладов',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: Colors.white.withOpacity(0.65),
                   ),
@@ -1630,11 +1688,10 @@ class MainScreen extends StatelessWidget {
                     color: Colors.white.withOpacity(0.55),
                   ),
                 ),
-                if (entry.notificationBody != null &&
-                    entry.notificationBody!.trim().isNotEmpty) ...[
+                if (entry.notificationBody.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    entry.notificationBody!,
+                    entry.notificationBody,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: Colors.white.withOpacity(0.5),
                       height: 1.35,
@@ -1648,16 +1705,14 @@ class MainScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F2B1A),
+              color: Colors.black.withOpacity(0.25),
               borderRadius: BorderRadius.circular(99),
-              border: Border.all(
-                color: const Color(0xFF22C55E).withOpacity(0.45),
-              ),
+              border: Border.all(color: color.withOpacity(0.45)),
             ),
             child: Text(
               '$percent%',
               style: theme.textTheme.labelSmall?.copyWith(
-                color: const Color(0xFF22C55E),
+                color: color,
                 fontWeight: FontWeight.w700,
               ),
             ),

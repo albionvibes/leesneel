@@ -91,6 +91,7 @@ class SafeDashboardData {
     this.scheduleSlotPhotoUploadedKeys = const [],
     Map<String, String>? scheduleSlotProofPhotoPaths,
     this.auditHistory = const [],
+    this.dailySummaryHistory = const [],
     this.lastDailySummarySentForDateIso,
   }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
@@ -147,8 +148,11 @@ class SafeDashboardData {
   Map<String, String> get scheduleSlotProofPhotoPaths =>
       _scheduleSlotProofPhotoPaths ?? const {};
 
-  /// История решений аудита по слотам (подтверждено/отклонено) и ежедневных саммари.
+  /// История решений аудита по слотам (подтверждено/отклонено).
   final List<AuditHistoryEntry> auditHistory;
+
+  /// История отправленных утренних push-отчётов (для графиков продуктивности).
+  final List<DailySummaryPushEntry> dailySummaryHistory;
 
   /// Дата (yyyy-mm-dd), за которую уже отправлен/зафиксирован утренний отчёт.
   final String? lastDailySummarySentForDateIso;
@@ -172,6 +176,7 @@ class SafeDashboardData {
     List<String>? scheduleSlotPhotoUploadedKeys,
     Map<String, String>? scheduleSlotProofPhotoPaths,
     List<AuditHistoryEntry>? auditHistory,
+    List<DailySummaryPushEntry>? dailySummaryHistory,
     Object? lastDailySummarySentForDateIso = _unset,
   }) {
     return SafeDashboardData(
@@ -205,6 +210,7 @@ class SafeDashboardData {
       scheduleSlotProofPhotoPaths:
           scheduleSlotProofPhotoPaths ?? _scheduleSlotProofPhotoPaths,
       auditHistory: auditHistory ?? this.auditHistory,
+      dailySummaryHistory: dailySummaryHistory ?? this.dailySummaryHistory,
       lastDailySummarySentForDateIso: identical(
             lastDailySummarySentForDateIso,
             _unset,
@@ -234,6 +240,8 @@ class SafeDashboardData {
     'scheduleSlotProofPhotoPaths':
         _scheduleSlotProofPhotoPaths ?? const <String, String>{},
     'auditHistory': auditHistory.map((e) => e.toJson()).toList(),
+    'dailySummaryHistory':
+        dailySummaryHistory.map((e) => e.toJson()).toList(),
     'lastDailySummarySentForDateIso': lastDailySummarySentForDateIso,
   };
 
@@ -245,6 +253,19 @@ class SafeDashboardData {
     final scheduleList = json['scheduleEvents'] as List<dynamic>?;
     final photoKeys = json['scheduleSlotPhotoUploadedKeys'] as List<dynamic>?;
     final auditHistoryList = json['auditHistory'] as List<dynamic>?;
+    final dailySummaryList = json['dailySummaryHistory'] as List<dynamic>?;
+
+    // Миграция: старые саммари хранились в auditHistory (kind == dailySummary).
+    final migratedSummaries = <DailySummaryPushEntry>[];
+    if (auditHistoryList != null) {
+      for (final e in auditHistoryList) {
+        final map = Map<String, dynamic>.from(e as Map);
+        if (map['kind'] == 'dailySummary') {
+          migratedSummaries.add(DailySummaryPushEntry.fromLegacyAudit(map));
+        }
+      }
+    }
+
     return SafeDashboardData(
       balanceNc: json['balanceNc'] as int? ?? 0,
       streakDays: json['streakDays'] as int? ?? 0,
@@ -301,13 +322,20 @@ class SafeDashboardData {
           _decodeScheduleSlotProofPhotoPaths(json['scheduleSlotProofPhotoPaths']),
       auditHistory: auditHistoryList != null
           ? auditHistoryList
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .where((map) => map['kind'] != 'dailySummary')
+                .map(AuditHistoryEntry.fromJson)
+                .toList()
+          : [],
+      dailySummaryHistory: dailySummaryList != null
+          ? dailySummaryList
                 .map(
-                  (e) => AuditHistoryEntry.fromJson(
+                  (e) => DailySummaryPushEntry.fromJson(
                     Map<String, dynamic>.from(e as Map),
                   ),
                 )
                 .toList()
-          : [],
+          : migratedSummaries,
       lastDailySummarySentForDateIso:
           json['lastDailySummarySentForDateIso'] as String?,
     );
@@ -331,11 +359,8 @@ class SafeDashboardData {
 
 enum AuditDecision { approved, rejected }
 
-enum AuditHistoryEntryKind { contribution, dailySummary }
-
 class AuditHistoryEntry {
   const AuditHistoryEntry({
-    this.kind = AuditHistoryEntryKind.contribution,
     required this.categoryId,
     required this.subcategoryTitle,
     required this.dayIndex,
@@ -345,12 +370,7 @@ class AuditHistoryEntry {
     this.submittedAtIso,
     required this.decidedAtIso,
     required this.decision,
-    this.summaryForDateIso,
-    this.completionPercent,
-    this.notificationBody,
   });
-
-  final AuditHistoryEntryKind kind;
 
   final String categoryId;
   final String subcategoryTitle;
@@ -362,19 +382,7 @@ class AuditHistoryEntry {
   final String decidedAtIso;
   final AuditDecision decision;
 
-  /// Календарный день, за который посчитан отчёт (yyyy-mm-dd).
-  final String? summaryForDateIso;
-
-  /// Доля выполненных плановых вкладов за [summaryForDateIso], 0–100.
-  final int? completionPercent;
-
-  /// Текст отправленного push-отчёта.
-  final String? notificationBody;
-
-  bool get isDailySummary => kind == AuditHistoryEntryKind.dailySummary;
-
   Map<String, dynamic> toJson() => {
-    'kind': kind.name,
     'categoryId': categoryId,
     'subcategoryTitle': subcategoryTitle,
     'dayIndex': dayIndex,
@@ -384,22 +392,14 @@ class AuditHistoryEntry {
     'submittedAtIso': submittedAtIso,
     'decidedAtIso': decidedAtIso,
     'decision': decision.name,
-    'summaryForDateIso': summaryForDateIso,
-    'completionPercent': completionPercent,
-    'notificationBody': notificationBody,
   };
 
   static AuditHistoryEntry fromJson(Map<String, dynamic> json) {
-    final kindRaw = json['kind'] as String? ?? 'contribution';
-    final kind = kindRaw == AuditHistoryEntryKind.dailySummary.name
-        ? AuditHistoryEntryKind.dailySummary
-        : AuditHistoryEntryKind.contribution;
     final decisionRaw = json['decision'] as String? ?? 'approved';
     final decision = decisionRaw == AuditDecision.rejected.name
         ? AuditDecision.rejected
         : AuditDecision.approved;
     return AuditHistoryEntry(
-      kind: kind,
       categoryId: json['categoryId'] as String? ?? '',
       subcategoryTitle: json['subcategoryTitle'] as String? ?? '',
       dayIndex: (json['dayIndex'] as num?)?.toInt() ?? 0,
@@ -409,9 +409,78 @@ class AuditHistoryEntry {
       submittedAtIso: json['submittedAtIso'] as String?,
       decidedAtIso: json['decidedAtIso'] as String? ?? '',
       decision: decision,
-      summaryForDateIso: json['summaryForDateIso'] as String?,
-      completionPercent: (json['completionPercent'] as num?)?.toInt(),
-      notificationBody: json['notificationBody'] as String?,
+    );
+  }
+}
+
+/// Запись отправленного утреннего push-отчёта (сценарий 3).
+///
+/// Хранится отдельно от [AuditHistoryEntry] — это лог пушей для аналитики
+/// и графиков продуктивности вкладов, а не решение по конкретному слоту.
+class DailySummaryPushEntry {
+  const DailySummaryPushEntry({
+    required this.summaryForDateIso,
+    required this.completionPercent,
+    required this.plannedCount,
+    required this.completedCount,
+    required this.sentAtIso,
+    required this.companionId,
+    required this.notificationBody,
+  });
+
+  /// Календарный день (yyyy-mm-dd), за который посчитан отчёт (вчера).
+  final String summaryForDateIso;
+
+  /// Доля выполненных плановых вкладов за день, 0–100.
+  final int completionPercent;
+
+  /// Сколько вкладов было запланировано в этот день.
+  final int plannedCount;
+
+  /// Сколько из них выполнено (подтверждено/отправлено).
+  final int completedCount;
+
+  /// Когда отправлен push (ISO-8601, local).
+  final String sentAtIso;
+
+  /// Компаньон, от лица которого отправлен пуш ('neil' / 'nilli').
+  final String companionId;
+
+  /// Текст отправленного push-уведомления (для этой роли/устройства).
+  final String notificationBody;
+
+  Map<String, dynamic> toJson() => {
+    'summaryForDateIso': summaryForDateIso,
+    'completionPercent': completionPercent,
+    'plannedCount': plannedCount,
+    'completedCount': completedCount,
+    'sentAtIso': sentAtIso,
+    'companionId': companionId,
+    'notificationBody': notificationBody,
+  };
+
+  static DailySummaryPushEntry fromJson(Map<String, dynamic> json) {
+    return DailySummaryPushEntry(
+      summaryForDateIso: json['summaryForDateIso'] as String? ?? '',
+      completionPercent: (json['completionPercent'] as num?)?.toInt() ?? 0,
+      plannedCount: (json['plannedCount'] as num?)?.toInt() ?? 0,
+      completedCount: (json['completedCount'] as num?)?.toInt() ?? 0,
+      sentAtIso: json['sentAtIso'] as String? ?? '',
+      companionId: json['companionId'] as String? ?? 'neil',
+      notificationBody: json['notificationBody'] as String? ?? '',
+    );
+  }
+
+  /// Миграция из старого формата (саммари внутри auditHistory).
+  static DailySummaryPushEntry fromLegacyAudit(Map<String, dynamic> json) {
+    return DailySummaryPushEntry(
+      summaryForDateIso: json['summaryForDateIso'] as String? ?? '',
+      completionPercent: (json['completionPercent'] as num?)?.toInt() ?? 0,
+      plannedCount: 0,
+      completedCount: 0,
+      sentAtIso: json['decidedAtIso'] as String? ?? '',
+      companionId: json['companionId'] as String? ?? 'neil',
+      notificationBody: json['notificationBody'] as String? ?? '',
     );
   }
 }

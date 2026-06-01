@@ -817,7 +817,7 @@ class SafeProvider with ChangeNotifier {
     return '$y-$m-$d';
   }
 
-  /// После 09:00: пересчёт за вчера, push и запись в историю аудита.
+  /// После 09:00: пересчёт за вчера, push и запись в историю пушей.
   Future<void> catchUpDailySummaryIfDue({
     required String companionId,
     required bool isRegulator,
@@ -843,38 +843,21 @@ class SafeProvider with ChangeNotifier {
       completionPercent: stats.completionPercent,
     );
 
-    _recordDailySummaryAudit(
+    final entry = DailySummaryPushEntry(
       summaryForDateIso: yesterdayIso,
       completionPercent: stats.completionPercent,
+      plannedCount: stats.plannedCount,
+      completedCount: stats.completedCount,
+      sentAtIso: DateTime.now().toIso8601String(),
+      companionId: companionId,
       notificationBody: body,
-      sentAt: DateTime.now(),
     );
-    _data = _data.copyWith(lastDailySummarySentForDateIso: yesterdayIso);
+    _data = _data.copyWith(
+      dailySummaryHistory: [entry, ..._data.dailySummaryHistory],
+      lastDailySummarySentForDateIso: yesterdayIso,
+    );
     await _repository.save(_data);
     notifyListeners();
-  }
-
-  void _recordDailySummaryAudit({
-    required String summaryForDateIso,
-    required int completionPercent,
-    required String notificationBody,
-    required DateTime sentAt,
-  }) {
-    final entry = AuditHistoryEntry(
-      kind: AuditHistoryEntryKind.dailySummary,
-      categoryId: '',
-      subcategoryTitle: '',
-      dayIndex: 0,
-      hour: 0,
-      minute: 0,
-      rewardMH: 0,
-      decidedAtIso: sentAt.toIso8601String(),
-      decision: AuditDecision.approved,
-      summaryForDateIso: summaryForDateIso,
-      completionPercent: completionPercent,
-      notificationBody: notificationBody,
-    );
-    _data = _data.copyWith(auditHistory: [entry, ..._data.auditHistory]);
   }
 
   void _appendAuditHistoryEntry({

@@ -53,7 +53,6 @@ class YesterdayCompletionStats {
     required DateTime onDate,
   }) {
     for (final entry in data.auditHistory) {
-      if (entry.isDailySummary) continue;
       if (!_entryMatchesSlotKey(entry, slotBaseKey)) continue;
 
       final decided = _localDateFromIso(entry.decidedAtIso);
