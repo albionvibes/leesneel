@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../notifications/daily_summary_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
+import '../notifications/silence_reactivation_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 
@@ -55,8 +56,10 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
       safe.data.scheduleEvents.map((e) => e.toJson()).toList(),
     );
     final summaryKey = safe.data.lastDailySummarySentForDateIso ?? '';
+    final activityKey = profile.lastMeaningfulActionAtIso ?? '';
+    final silencePushKey = profile.lastSilenceReactivationPushAtIso ?? '';
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
@@ -65,8 +68,10 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final hasSchedule = safe.data.scheduleEvents.isNotEmpty;
     final companionId = profile.companionId;
     final isRegulator = profile.isRegulator;
+    final user = context.read<UserProvider>();
 
     Future.wait([
+      user.ensureMeaningfulActionBaseline(),
       ScheduleReminderScheduler.sync(
         events: safe.data.scheduleEvents,
         categories: safe.data.depositCategories,
@@ -80,7 +85,24 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
         enabled: hasSchedule,
       ),
     ]).then((_) async {
+      if (!mounted) return;
+
+      final refreshed = user.profile ?? profile;
+      final lastAction = refreshed.lastMeaningfulActionAt;
+
+      await SilenceReactivationScheduler.sync(
+        lastMeaningfulActionAt: lastAction,
+        companionId: companionId,
+        isRegulator: isRegulator,
+        enabled: true,
+      );
+
       await safe.catchUpDailySummaryIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+
+      await user.catchUpSilenceReactivationIfDue(
         companionId: companionId,
         isRegulator: isRegulator,
       );

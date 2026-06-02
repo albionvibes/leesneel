@@ -29,7 +29,12 @@ class AuthenticatedShell extends StatelessWidget {
           create: (_) => FamilyProvider()..loadForFamilyId(familyId),
         ),
         ChangeNotifierProvider(
-          create: (_) => SafeProvider(familyId: familyId)..load(),
+          create: (ctx) => SafeProvider(
+            familyId: familyId,
+            onMeaningfulAction: () {
+              ctx.read<UserProvider>().recordMeaningfulAction();
+            },
+          )..load(),
         ),
       ],
       child: const NotificationSyncListener(

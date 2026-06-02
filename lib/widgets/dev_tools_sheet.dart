@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../config/app_environment.dart';
 import '../notifications/daily_summary_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
+import '../notifications/silence_reactivation_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 import '../repositories/dev_account_repository.dart';
@@ -207,6 +208,34 @@ Future<void> showDevToolsSheet(BuildContext context) async {
                     ),
                   ),
                   child: const Text('Тест push: отчёт за вчера (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final profile = user.profile;
+                    final companionId = profile?.companionId ?? 'neil';
+                    await SilenceReactivationScheduler.scheduleTestSilencePush(
+                      companionId: companionId,
+                      isRegulator: profile?.isRegulator ?? false,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «24 ч молчания» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFE9D5FF),
+                    side: BorderSide(
+                      color: const Color(0xFFE9D5FF).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: 24 ч молчания (5 сек)'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(

@@ -17,3 +17,9 @@ abstract final class DailySummaryNotificationIds {
   static const int notificationId = 20001;
   static const int testNotificationId = 9997;
 }
+
+/// Реактивация после 24 ч без целевого действия.
+abstract final class SilenceReactivationNotificationIds {
+  static const int notificationId = 20002;
+  static const int testNotificationId = 9996;
+}

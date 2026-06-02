@@ -6,6 +6,7 @@ import '../repositories/dev_account_repository.dart';
 import '../repositories/family_repository.dart';
 import '../repositories/session_repository.dart';
 import '../repositories/user_repository.dart';
+import '../notifications/silence_reactivation_scheduler.dart';
 import '../services/sync/remote_sync_client.dart';
 
 class UserProvider with ChangeNotifier {
@@ -67,20 +68,71 @@ class UserProvider with ChangeNotifier {
     }
 
     final resolved = await _syncInviteCodeFromFamily(profile);
-    await _persistProfile(resolved);
+    final withActivity = _ensureMeaningfulActionBaseline(resolved);
+    await _persistProfile(withActivity);
     try {
       await NoopRemoteSyncClient().pushUserProfile(
-        userId: resolved.userId,
-        profileJson: resolved.toJson(),
+        userId: withActivity.userId,
+        profileJson: withActivity.toJson(),
       );
     } catch (_) {}
 
     await _session.setOnboardingComplete(true);
     await _session.saveInitialNavIndex(openScheduleTab ? 1 : null);
 
-    _profile = resolved;
+    _profile = withActivity;
     _sessionComplete = true;
     _initialNavIndex = openScheduleTab ? 1 : null;
+    notifyListeners();
+  }
+
+  /// Целевое действие: сброс таймера «24 часа молчания».
+  Future<void> recordMeaningfulAction() async {
+    if (_profile == null) return;
+    final nowIso = DateTime.now().toIso8601String();
+    final updated = _profile!.copyWith(lastMeaningfulActionAtIso: nowIso);
+    _profile = updated;
+    notifyListeners();
+    await _persistProfile(updated);
+  }
+
+  /// Базовая отметка активности для уже онбордившихся пользователей.
+  Future<void> ensureMeaningfulActionBaseline() async {
+    if (_profile == null) return;
+    final updated = _ensureMeaningfulActionBaseline(_profile!);
+    if (updated.lastMeaningfulActionAtIso == _profile!.lastMeaningfulActionAtIso) {
+      return;
+    }
+    await _persistProfile(updated);
+    _profile = updated;
+    notifyListeners();
+  }
+
+  /// Catch-up: один push за период бездействия, если прошло ≥ 24 ч.
+  Future<void> catchUpSilenceReactivationIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (_profile == null) return;
+    final lastAction = _profile!.lastMeaningfulActionAt;
+    if (lastAction == null) return;
+
+    final shouldSend = SilenceReactivationScheduler.shouldSendCatchUp(
+      lastMeaningfulActionAt: lastAction,
+      lastSilenceReactivationPushAt: _profile!.lastSilenceReactivationPushAt,
+    );
+    if (!shouldSend) return;
+
+    await SilenceReactivationScheduler.showNow(
+      companionId: companionId,
+      isRegulator: isRegulator,
+    );
+
+    final updated = _profile!.copyWith(
+      lastSilenceReactivationPushAtIso: DateTime.now().toIso8601String(),
+    );
+    await _persistProfile(updated);
+    _profile = updated;
     notifyListeners();
   }
 
@@ -202,5 +254,15 @@ class UserProvider with ChangeNotifier {
       return updated;
     }
     return profile;
+  }
+
+  UserProfile _ensureMeaningfulActionBaseline(UserProfile profile) {
+    if (profile.lastMeaningfulActionAtIso != null &&
+        profile.lastMeaningfulActionAtIso!.isNotEmpty) {
+      return profile;
+    }
+    return profile.copyWith(
+      lastMeaningfulActionAtIso: DateTime.now().toIso8601String(),
+    );
   }
 }

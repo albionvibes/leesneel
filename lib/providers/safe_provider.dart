@@ -16,10 +16,15 @@ import '../repositories/safe_repository.dart';
 
 /// Данные вкладки «Сейф». Загружаются при старте; обновляются при действиях пользователя.
 class SafeProvider with ChangeNotifier {
-  SafeProvider({SafeRepository? repository, String? familyId})
-      : _repository = repository ?? SafeRepository(familyId: familyId);
+  SafeProvider({
+    SafeRepository? repository,
+    String? familyId,
+    void Function()? onMeaningfulAction,
+  }) : _repository = repository ?? SafeRepository(familyId: familyId),
+       _onMeaningfulAction = onMeaningfulAction;
 
   final SafeRepository _repository;
+  final void Function()? _onMeaningfulAction;
 
   SafeDashboardData _data = SafeDashboardData();
   bool _loading = true;
@@ -102,6 +107,7 @@ class SafeProvider with ChangeNotifier {
     _data = normalized.copyWith(smartContracts: next);
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -127,6 +133,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return discounted;
   }
 
@@ -140,6 +147,7 @@ class SafeProvider with ChangeNotifier {
     _data = normalized.copyWith(smartContracts: next, contractsCount: next.length);
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -173,6 +181,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
   }
 
   Future<void> setScheduleConfigured(bool value) async {
@@ -214,6 +223,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
   }
 
   static Set<String> _validScheduleSlotKeys(List<SafeScheduleEvent> events) {
@@ -334,6 +344,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -369,6 +380,7 @@ class SafeProvider with ChangeNotifier {
       baseRewardNc: stored.rewardMH,
       decrementPending: true,
     );
+    _notifyMeaningfulAction();
     return rewarded;
   }
 
@@ -402,6 +414,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -536,6 +549,7 @@ class SafeProvider with ChangeNotifier {
     _data = _data.copyWith(smartContracts: list);
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
   }
 
   /// Отклонить запрос атлета без публикации на рынке.
@@ -546,6 +560,7 @@ class SafeProvider with ChangeNotifier {
     _data = _data.copyWith(pendingContractRequests: nextPending);
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -574,6 +589,7 @@ class SafeProvider with ChangeNotifier {
     );
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
     return true;
   }
 
@@ -597,6 +613,7 @@ class SafeProvider with ChangeNotifier {
     _data = _data.copyWith(pendingContractRequests: next);
     await _repository.save(_data);
     notifyListeners();
+    _notifyMeaningfulAction();
   }
 
   /// Полный сброс сейфа до дефолтных значений (NC, контракты, расписание, фото).
@@ -878,5 +895,9 @@ class SafeProvider with ChangeNotifier {
       decision: decision,
     );
     _data = _data.copyWith(auditHistory: [entry, ..._data.auditHistory]);
+  }
+
+  void _notifyMeaningfulAction() {
+    _onMeaningfulAction?.call();
   }
 }

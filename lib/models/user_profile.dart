@@ -15,6 +15,10 @@ class UserProfile {
     this.sportId,
     /// Последний показанный код приглашения (UI), не заменяет [familyId].
     this.lastInviteCode,
+    /// Время последнего целевого действия (ISO 8601) для push «24 ч молчания».
+    this.lastMeaningfulActionAtIso,
+    /// Когда отправлен реактивационный push за текущий период бездействия.
+    this.lastSilenceReactivationPushAtIso,
   });
 
   final String displayName;
@@ -24,6 +28,8 @@ class UserProfile {
   final String familyId;
   final String? sportId;
   final String? lastInviteCode;
+  final String? lastMeaningfulActionAtIso;
+  final String? lastSilenceReactivationPushAtIso;
 
   bool get isAthlete => role == AppRole.athlete;
   bool get isRegulator => role == AppRole.regulator;
@@ -43,6 +49,8 @@ class UserProfile {
         'familyId': familyId,
         'sportId': sportId,
         'lastInviteCode': lastInviteCode,
+        'lastMeaningfulActionAtIso': lastMeaningfulActionAtIso,
+        'lastSilenceReactivationPushAtIso': lastSilenceReactivationPushAtIso,
       };
 
   static UserProfile? tryFromJson(Map<String, dynamic> json) {
@@ -58,6 +66,10 @@ class UserProfile {
       familyId: familyId,
       sportId: json['sportId'] as String?,
       lastInviteCode: _lastInviteFromJson(json),
+      lastMeaningfulActionAtIso:
+          json['lastMeaningfulActionAtIso'] as String?,
+      lastSilenceReactivationPushAtIso:
+          json['lastSilenceReactivationPushAtIso'] as String?,
     );
   }
 
@@ -79,6 +91,8 @@ class UserProfile {
     String? sportId,
     String? familyId,
     String? lastInviteCode,
+    String? lastMeaningfulActionAtIso,
+    String? lastSilenceReactivationPushAtIso,
   }) {
     return UserProfile(
       displayName: displayName ?? this.displayName,
@@ -88,6 +102,21 @@ class UserProfile {
       familyId: familyId ?? this.familyId,
       sportId: sportId ?? this.sportId,
       lastInviteCode: lastInviteCode ?? this.lastInviteCode,
+      lastMeaningfulActionAtIso:
+          lastMeaningfulActionAtIso ?? this.lastMeaningfulActionAtIso,
+      lastSilenceReactivationPushAtIso: lastSilenceReactivationPushAtIso ??
+          this.lastSilenceReactivationPushAtIso,
     );
+  }
+
+  DateTime? get lastMeaningfulActionAt =>
+      _parseIsoDateTime(lastMeaningfulActionAtIso);
+
+  DateTime? get lastSilenceReactivationPushAt =>
+      _parseIsoDateTime(lastSilenceReactivationPushAtIso);
+
+  static DateTime? _parseIsoDateTime(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    return DateTime.tryParse(iso);
   }
 }
