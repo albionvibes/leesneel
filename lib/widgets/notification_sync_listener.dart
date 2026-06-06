@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/safe_dashboard_data.dart';
+import '../notifications/audit_overdue_scheduler.dart';
 import '../notifications/daily_summary_scheduler.dart';
+import '../notifications/market_goal_reminder_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
 import '../notifications/silence_reactivation_scheduler.dart';
+import '../notifications/streak_risk_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
 
@@ -58,8 +62,33 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final summaryKey = safe.data.lastDailySummarySentForDateIso ?? '';
     final activityKey = profile.lastMeaningfulActionAtIso ?? '';
     final silencePushKey = profile.lastSilenceReactivationPushAtIso ?? '';
+    final auditKey = safe.data.scheduleSlotPhotoUploadedKeys.join(',');
+    final approvalKey = safe.data.auditHistory
+        .where((e) => e.decision == AuditDecision.approved)
+        .map((e) => e.decidedAtIso)
+        .join(',');
+    final rejectionKey = safe.data.auditHistory
+        .where((e) => e.decision == AuditDecision.rejected)
+        .map((e) => e.decidedAtIso)
+        .join(',');
+    final streakRiskKey =
+        '${safe.data.lastApprovedContributionDateIso ?? ''}|${safe.data.lastStreakRiskPushAnchorIso ?? ''}';
+    final overdueKey =
+        safe.data.regulatorAuditOverdueNotifiedKeys.join(',');
+    final contractRequestKey = safe.data.pendingContractRequests
+        .map((e) => e.requestedAtIso)
+        .join(',');
+    final contractActivatedKey = safe.data.smartContracts
+        .where((c) => c.approvedOnMarket)
+        .map((c) =>
+            '${c.title}\x1f${c.targetCoins}\x1f${c.imagePath ?? ''}\x1f${c.sportEmoji ?? ''}')
+        .join(',');
+    final proKey =
+        '${(safe.data.proPercent * 100).round()}|${safe.data.athleteProThresholdNotifiedKeys.join(',')}';
+    final marketGoalKey =
+        '${safe.data.lastMarketGoalActionAtIso ?? ''}|${safe.data.lastMarketGoalReminderAnchorIso ?? ''}|${safe.data.balanceNc}';
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractActivatedKey|$proKey|$marketGoalKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
@@ -97,6 +126,19 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
         enabled: true,
       );
 
+      await StreakRiskScheduler.sync(
+        lastApprovedContributionDateIso:
+            safe.data.lastApprovedContributionDateIso,
+        companionId: companionId,
+        enabled: profile.isAthlete,
+      );
+
+      await AuditOverdueScheduler.sync(
+        earliestPendingSubmittedAt: safe.earliestPendingAuditSubmittedAt(),
+        companionId: companionId,
+        enabled: isRegulator,
+      );
+
       await safe.catchUpDailySummaryIfDue(
         companionId: companionId,
         isRegulator: isRegulator,
@@ -105,6 +147,61 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
       await user.catchUpSilenceReactivationIfDue(
         companionId: companionId,
         isRegulator: isRegulator,
+      );
+
+      await safe.catchUpNewAuditPushIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+
+      await safe.catchUpApprovalPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      await safe.catchUpRejectionPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      await safe.catchUpStreakRiskPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      await safe.catchUpAuditOverduePushIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+
+      await safe.catchUpContractRequestPushIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+
+      await safe.catchUpContractActivatedPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      await safe.catchUpProThresholdPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      if (profile.isAthlete) {
+        await safe.ensureMarketGoalActionBaseline();
+      }
+
+      await MarketGoalReminderScheduler.sync(
+        lastMarketGoalActionAt: safe.lastMarketGoalActionAt(),
+        companionId: companionId,
+        enabled: profile.isAthlete && safe.hasMarketGoalProgress(),
+      );
+
+      await safe.catchUpMarketGoalReminderIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
       );
     }).whenComplete(() {
       if (mounted) _syncInFlight = false;

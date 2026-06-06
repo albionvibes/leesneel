@@ -23,3 +23,57 @@ abstract final class SilenceReactivationNotificationIds {
   static const int notificationId = 20002;
   static const int testNotificationId = 9996;
 }
+
+/// Новый вклад в очереди аудита у регулятора («нужно решение»).
+abstract final class NewAuditNotificationIds {
+  static const int notificationId = 20003;
+  static const int testNotificationId = 9995;
+}
+
+/// Вклад подтверждён — push об успехе чемпиону.
+abstract final class ContributionApprovedNotificationIds {
+  static const int notificationId = 20004;
+  static const int testNotificationId = 9994;
+}
+
+/// Вклад отклонён — push о доработке чемпиону.
+abstract final class ContributionRejectedNotificationIds {
+  static const int notificationId = 20005;
+  static const int testNotificationId = 9993;
+}
+
+/// 2+ дня без подтверждённых вкладов — антикризисный push чемпиону.
+abstract final class StreakRiskNotificationIds {
+  static const int notificationId = 20006;
+  static const int testNotificationId = 9992;
+}
+
+/// Вклады висят в аудите > 12 ч без решения — reminder регулятору.
+abstract final class AuditOverdueNotificationIds {
+  static const int notificationId = 20007;
+  static const int testNotificationId = 9991;
+}
+
+/// Чемпион запросил новый контракт — push регулятору.
+abstract final class ContractRequestNotificationIds {
+  static const int notificationId = 20008;
+  static const int testNotificationId = 9990;
+}
+
+/// Контракт подтверждён и активен на рынке — push чемпиону.
+abstract final class ContractActivatedNotificationIds {
+  static const int notificationId = 20009;
+  static const int testNotificationId = 9989;
+}
+
+/// Достигнут порог PRO (80% / 90%) — milestone-push.
+abstract final class ProThresholdNotificationIds {
+  static const int notificationId = 20010;
+  static const int testNotificationId = 9988;
+}
+
+/// Накопления есть, но давно нет действий на рынке/с целями — тихое напоминание.
+abstract final class MarketGoalReminderNotificationIds {
+  static const int notificationId = 20011;
+  static const int testNotificationId = 9987;
+}

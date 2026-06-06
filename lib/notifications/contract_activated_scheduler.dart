@@ -1,0 +1,55 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import 'companion_notification_copy.dart';
+import 'local_notifications_service.dart';
+import 'notification_ids.dart';
+
+/// Push чемпиону: контракт подтверждён и активен на рынке (сценарий 11).
+class ContractActivatedScheduler {
+  ContractActivatedScheduler._();
+
+  static const int notificationId =
+      ContractActivatedNotificationIds.notificationId;
+  static const int testNotificationId =
+      ContractActivatedNotificationIds.testNotificationId;
+
+  /// Немедленный push: цель переведена в активный контракт на рынке.
+  static Future<void> showNow({required String companionId}) async {
+    final service = LocalNotificationsService.instance;
+    if (!service.isInitialized) await service.initialize();
+    await service.requestPermissions();
+
+    await service.plugin.show(
+      id: notificationId,
+      title: CompanionNotificationCopy.scheduleReminderTitle(companionId),
+      body: CompanionNotificationCopy.contractActivatedBody(
+        companionId: companionId,
+      ),
+      notificationDetails: service.scheduleReminderDetails(),
+    );
+  }
+
+  /// Dev: пуш «контракт активирован» через несколько секунд.
+  static Future<void> scheduleTestContractActivated({
+    required String companionId,
+    Duration delay = const Duration(seconds: 5),
+  }) async {
+    final service = LocalNotificationsService.instance;
+    if (!service.isInitialized) await service.initialize();
+    await service.requestPermissions();
+
+    final notifyAt = tz.TZDateTime.now(tz.local).add(delay);
+    await service.plugin.cancel(id: testNotificationId);
+    await service.plugin.zonedSchedule(
+      id: testNotificationId,
+      title: CompanionNotificationCopy.scheduleReminderTitle(companionId),
+      body: CompanionNotificationCopy.contractActivatedBody(
+        companionId: companionId,
+      ),
+      scheduledDate: notifyAt,
+      notificationDetails: service.scheduleReminderDetails(),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+}

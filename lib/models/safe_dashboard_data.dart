@@ -93,6 +93,16 @@ class SafeDashboardData {
     this.auditHistory = const [],
     this.dailySummaryHistory = const [],
     this.lastDailySummarySentForDateIso,
+    this.regulatorAuditNotifiedKeys = const [],
+    this.athleteApprovalNotifiedKeys = const [],
+    this.athleteRejectionNotifiedKeys = const [],
+    this.lastStreakRiskPushAnchorIso,
+    this.regulatorAuditOverdueNotifiedKeys = const [],
+    this.regulatorContractRequestNotifiedKeys = const [],
+    this.athleteContractActivatedNotifiedKeys = const [],
+    this.athleteProThresholdNotifiedKeys = const [],
+    this.lastMarketGoalActionAtIso,
+    this.lastMarketGoalReminderAnchorIso,
   }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
   /// Баланс в Монетах Нила (NC).
@@ -157,6 +167,38 @@ class SafeDashboardData {
   /// Дата (yyyy-mm-dd), за которую уже отправлен/зафиксирован утренний отчёт.
   final String? lastDailySummarySentForDateIso;
 
+  /// Ключи слотов аудита, о которых регулятору уже отправлен push «нужно решение».
+  final List<String> regulatorAuditNotifiedKeys;
+
+  /// Ключи (decidedAtIso) одобренных вкладов, о которых атлету уже отправлен push об успехе.
+  final List<String> athleteApprovalNotifiedKeys;
+
+  /// Ключи (decidedAtIso) отклонённых вкладов, о которых атлету уже отправлен push о доработке.
+  final List<String> athleteRejectionNotifiedKeys;
+
+  /// Якорь ([lastApprovedContributionDateIso]) периода простоя, за который уже
+  /// отправлен push «риск потери стрика» (один push на период бездействия).
+  final String? lastStreakRiskPushAnchorIso;
+
+  /// Ключи слотов аудита, по которым регулятору уже отправлен reminder «висит > 12 ч».
+  final List<String> regulatorAuditOverdueNotifiedKeys;
+
+  /// Ключи (requestedAtIso) запросов контрактов, о которых регулятору уже отправлен push.
+  final List<String> regulatorContractRequestNotifiedKeys;
+
+  /// Ключи активных контрактов на рынке, о которых атлету уже отправлен push.
+  final List<String> athleteContractActivatedNotifiedKeys;
+
+  /// Пороги PRO (80, 90), о которых атлету уже отправлен milestone-push.
+  final List<String> athleteProThresholdNotifiedKeys;
+
+  /// Время последнего действия чемпиона на рынке/с целями (ISO 8601).
+  final String? lastMarketGoalActionAtIso;
+
+  /// Якорь ([lastMarketGoalActionAtIso]) периода без действий на рынке, за который
+  /// уже отправлено «тихое напоминание».
+  final String? lastMarketGoalReminderAnchorIso;
+
   static const Object _unset = Object();
 
   SafeDashboardData copyWith({
@@ -178,6 +220,16 @@ class SafeDashboardData {
     List<AuditHistoryEntry>? auditHistory,
     List<DailySummaryPushEntry>? dailySummaryHistory,
     Object? lastDailySummarySentForDateIso = _unset,
+    List<String>? regulatorAuditNotifiedKeys,
+    List<String>? athleteApprovalNotifiedKeys,
+    List<String>? athleteRejectionNotifiedKeys,
+    Object? lastStreakRiskPushAnchorIso = _unset,
+    List<String>? regulatorAuditOverdueNotifiedKeys,
+    List<String>? regulatorContractRequestNotifiedKeys,
+    List<String>? athleteContractActivatedNotifiedKeys,
+    List<String>? athleteProThresholdNotifiedKeys,
+    Object? lastMarketGoalActionAtIso = _unset,
+    Object? lastMarketGoalReminderAnchorIso = _unset,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -217,6 +269,33 @@ class SafeDashboardData {
           )
           ? this.lastDailySummarySentForDateIso
           : lastDailySummarySentForDateIso as String?,
+      regulatorAuditNotifiedKeys:
+          regulatorAuditNotifiedKeys ?? this.regulatorAuditNotifiedKeys,
+      athleteApprovalNotifiedKeys:
+          athleteApprovalNotifiedKeys ?? this.athleteApprovalNotifiedKeys,
+      athleteRejectionNotifiedKeys:
+          athleteRejectionNotifiedKeys ?? this.athleteRejectionNotifiedKeys,
+      lastStreakRiskPushAnchorIso:
+          identical(lastStreakRiskPushAnchorIso, _unset)
+          ? this.lastStreakRiskPushAnchorIso
+          : lastStreakRiskPushAnchorIso as String?,
+      regulatorAuditOverdueNotifiedKeys: regulatorAuditOverdueNotifiedKeys ??
+          this.regulatorAuditOverdueNotifiedKeys,
+      regulatorContractRequestNotifiedKeys:
+          regulatorContractRequestNotifiedKeys ??
+              this.regulatorContractRequestNotifiedKeys,
+      athleteContractActivatedNotifiedKeys:
+          athleteContractActivatedNotifiedKeys ??
+              this.athleteContractActivatedNotifiedKeys,
+      athleteProThresholdNotifiedKeys:
+          athleteProThresholdNotifiedKeys ?? this.athleteProThresholdNotifiedKeys,
+      lastMarketGoalActionAtIso: identical(lastMarketGoalActionAtIso, _unset)
+          ? this.lastMarketGoalActionAtIso
+          : lastMarketGoalActionAtIso as String?,
+      lastMarketGoalReminderAnchorIso:
+          identical(lastMarketGoalReminderAnchorIso, _unset)
+          ? this.lastMarketGoalReminderAnchorIso
+          : lastMarketGoalReminderAnchorIso as String?,
     );
   }
 
@@ -243,6 +322,17 @@ class SafeDashboardData {
     'dailySummaryHistory':
         dailySummaryHistory.map((e) => e.toJson()).toList(),
     'lastDailySummarySentForDateIso': lastDailySummarySentForDateIso,
+    'regulatorAuditNotifiedKeys': regulatorAuditNotifiedKeys,
+    'athleteApprovalNotifiedKeys': athleteApprovalNotifiedKeys,
+    'athleteRejectionNotifiedKeys': athleteRejectionNotifiedKeys,
+    'lastStreakRiskPushAnchorIso': lastStreakRiskPushAnchorIso,
+    'regulatorAuditOverdueNotifiedKeys': regulatorAuditOverdueNotifiedKeys,
+    'regulatorContractRequestNotifiedKeys':
+        regulatorContractRequestNotifiedKeys,
+    'athleteContractActivatedNotifiedKeys': athleteContractActivatedNotifiedKeys,
+    'athleteProThresholdNotifiedKeys': athleteProThresholdNotifiedKeys,
+    'lastMarketGoalActionAtIso': lastMarketGoalActionAtIso,
+    'lastMarketGoalReminderAnchorIso': lastMarketGoalReminderAnchorIso,
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
@@ -338,6 +428,47 @@ class SafeDashboardData {
           : migratedSummaries,
       lastDailySummarySentForDateIso:
           json['lastDailySummarySentForDateIso'] as String?,
+      regulatorAuditNotifiedKeys:
+          (json['regulatorAuditNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteApprovalNotifiedKeys:
+          (json['athleteApprovalNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteRejectionNotifiedKeys:
+          (json['athleteRejectionNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      lastStreakRiskPushAnchorIso:
+          json['lastStreakRiskPushAnchorIso'] as String?,
+      regulatorAuditOverdueNotifiedKeys:
+          (json['regulatorAuditOverdueNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      regulatorContractRequestNotifiedKeys:
+          (json['regulatorContractRequestNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteContractActivatedNotifiedKeys:
+          (json['athleteContractActivatedNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteProThresholdNotifiedKeys:
+          (json['athleteProThresholdNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      lastMarketGoalActionAtIso:
+          json['lastMarketGoalActionAtIso'] as String?,
+      lastMarketGoalReminderAnchorIso:
+          json['lastMarketGoalReminderAnchorIso'] as String?,
     );
   }
 

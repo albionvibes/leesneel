@@ -9,8 +9,17 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
+import '../notifications/audit_overdue_scheduler.dart';
 import '../notifications/companion_notification_copy.dart';
+import '../notifications/contract_activated_scheduler.dart';
+import '../notifications/contract_request_scheduler.dart';
+import '../notifications/contribution_approved_scheduler.dart';
+import '../notifications/contribution_rejected_scheduler.dart';
 import '../notifications/daily_summary_scheduler.dart';
+import '../notifications/new_audit_reminder_scheduler.dart';
+import '../notifications/market_goal_reminder_scheduler.dart';
+import '../notifications/pro_threshold_scheduler.dart';
+import '../notifications/streak_risk_scheduler.dart';
 import '../notifications/yesterday_completion_stats.dart';
 import '../repositories/safe_repository.dart';
 
@@ -130,6 +139,7 @@ class SafeProvider with ChangeNotifier {
       balanceNc: normalized.balanceNc - discounted,
       smartContracts: next,
       contractsCount: next.length,
+      lastMarketGoalActionAtIso: DateTime.now().toIso8601String(),
     );
     await _repository.save(_data);
     notifyListeners();
@@ -610,7 +620,10 @@ class SafeProvider with ChangeNotifier {
         requestedAtIso: DateTime.now().toIso8601String(),
       ),
     ];
-    _data = _data.copyWith(pendingContractRequests: next);
+    _data = _data.copyWith(
+      pendingContractRequests: next,
+      lastMarketGoalActionAtIso: DateTime.now().toIso8601String(),
+    );
     await _repository.save(_data);
     notifyListeners();
     _notifyMeaningfulAction();
@@ -873,6 +886,359 @@ class SafeProvider with ChangeNotifier {
       dailySummaryHistory: [entry, ..._data.dailySummaryHistory],
       lastDailySummarySentForDateIso: yesterdayIso,
     );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Регулятор: push «нужно решение» при появлении новых вкладов в очереди аудита.
+  /// Дедупликация по ключам слотов; уже подтверждённые/отклонённые не повторяются.
+  Future<void> catchUpNewAuditPushIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (!isRegulator) return;
+
+    final pending = _data.scheduleSlotPhotoUploadedKeys.toSet();
+    final notified = _data.regulatorAuditNotifiedKeys.toSet();
+    final newKeys = pending.difference(notified);
+
+    if (newKeys.isEmpty) {
+      // Подчистить устаревшие ключи (вклады уже обработаны), чтобы они не копились.
+      if (notified.length != pending.length ||
+          !notified.containsAll(pending)) {
+        _data = _data.copyWith(
+          regulatorAuditNotifiedKeys: pending.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await NewAuditReminderScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(regulatorAuditNotifiedKeys: pending.toList());
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: push об успехе при появлении новых подтверждённых вкладов.
+  /// Дедупликация по [AuditHistoryEntry.decidedAtIso].
+  Future<void> catchUpApprovalPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final approvedKeys = _data.auditHistory
+        .where((e) => e.decision == AuditDecision.approved)
+        .map((e) => e.decidedAtIso)
+        .where((iso) => iso.isNotEmpty)
+        .toSet();
+    final notified = _data.athleteApprovalNotifiedKeys.toSet();
+    final newKeys = approvedKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != approvedKeys.length ||
+          !notified.containsAll(approvedKeys)) {
+        _data = _data.copyWith(
+          athleteApprovalNotifiedKeys: approvedKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ContributionApprovedScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      athleteApprovalNotifiedKeys: approvedKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: мягкий push о доработке при появлении новых отклонённых вкладов.
+  /// Дедупликация по [AuditHistoryEntry.decidedAtIso].
+  Future<void> catchUpRejectionPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final rejectedKeys = _data.auditHistory
+        .where((e) => e.decision == AuditDecision.rejected)
+        .map((e) => e.decidedAtIso)
+        .where((iso) => iso.isNotEmpty)
+        .toSet();
+    final notified = _data.athleteRejectionNotifiedKeys.toSet();
+    final newKeys = rejectedKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != rejectedKeys.length ||
+          !notified.containsAll(rejectedKeys)) {
+        _data = _data.copyWith(
+          athleteRejectionNotifiedKeys: rejectedKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ContributionRejectedScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      athleteRejectionNotifiedKeys: rejectedKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: антикризисный push при 2+ днях без подтверждённых вкладов.
+  /// Один push на период простоя (якорь — дата последнего подтверждённого вклада).
+  Future<void> catchUpStreakRiskPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final lastApprovedIso = _data.lastApprovedContributionDateIso;
+    final lastApproved = _parseIsoDate(lastApprovedIso);
+    if (lastApproved == null) return;
+
+    final today = _dateOnly(DateTime.now());
+    final daysSince = _daysBetween(lastApproved, today);
+    if (daysSince < StreakRiskScheduler.idleDaysThreshold) return;
+
+    if (_data.lastStreakRiskPushAnchorIso == lastApprovedIso) return;
+
+    await StreakRiskScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(lastStreakRiskPushAnchorIso: lastApprovedIso);
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Время отправки самого старого вклада в очереди аудита (для планирования reminder).
+  DateTime? earliestPendingAuditSubmittedAt() {
+    DateTime? earliest;
+    for (final key in _data.scheduleSlotPhotoUploadedKeys) {
+      final submittedAt = _submittedAtFromPendingKey(key);
+      if (submittedAt == null) continue;
+      if (earliest == null || submittedAt.isBefore(earliest)) {
+        earliest = submittedAt;
+      }
+    }
+    return earliest;
+  }
+
+  /// Регулятор: reminder по вкладам, висящим в аудите дольше 12 ч без решения.
+  /// Дедупликация по ключам слотов; повтор только для новых «просроченных» вкладов.
+  Future<void> catchUpAuditOverduePushIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (!isRegulator) return;
+
+    final now = DateTime.now();
+    final overdueKeys = <String>{};
+    for (final key in _data.scheduleSlotPhotoUploadedKeys) {
+      final submittedAt = _submittedAtFromPendingKey(key);
+      if (submittedAt == null) continue;
+      if (now.difference(submittedAt) >= AuditOverdueScheduler.overdueAfter) {
+        overdueKeys.add(key);
+      }
+    }
+
+    final notified = _data.regulatorAuditOverdueNotifiedKeys.toSet();
+    final newOverdue = overdueKeys.difference(notified);
+
+    if (newOverdue.isEmpty) {
+      // Подчистить устаревшие ключи (вклады обработаны / ещё не просрочены).
+      if (notified.length != overdueKeys.length ||
+          !notified.containsAll(overdueKeys)) {
+        _data = _data.copyWith(
+          regulatorAuditOverdueNotifiedKeys: overdueKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await AuditOverdueScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      regulatorAuditOverdueNotifiedKeys: overdueKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  static DateTime? _submittedAtFromPendingKey(String pendingKey) {
+    final iso = _submittedAtIsoFromPendingKey(pendingKey);
+    if (iso == null) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  /// Регулятор: push при появлении новых запросов контрактов от чемпиона.
+  /// Дедупликация по [ContractRequestItem.requestedAtIso].
+  Future<void> catchUpContractRequestPushIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (!isRegulator) return;
+
+    final requestKeys = _data.pendingContractRequests
+        .map((e) => e.requestedAtIso)
+        .where((iso) => iso.isNotEmpty)
+        .toSet();
+    final notified = _data.regulatorContractRequestNotifiedKeys.toSet();
+    final newKeys = requestKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != requestKeys.length ||
+          !notified.containsAll(requestKeys)) {
+        _data = _data.copyWith(
+          regulatorContractRequestNotifiedKeys: requestKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ContractRequestScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      regulatorContractRequestNotifiedKeys: requestKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: push при появлении новых активных контрактов на рынке.
+  /// Дедупликация по стабильному ключу контракта (название + цена + медиа).
+  Future<void> catchUpContractActivatedPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final activeKeys = _data.smartContracts
+        .where((c) => c.approvedOnMarket)
+        .map(_activeContractKey)
+        .toSet();
+    final notified = _data.athleteContractActivatedNotifiedKeys.toSet();
+    final newKeys = activeKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != activeKeys.length ||
+          !notified.containsAll(activeKeys)) {
+        _data = _data.copyWith(
+          athleteContractActivatedNotifiedKeys: activeKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ContractActivatedScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      athleteContractActivatedNotifiedKeys: activeKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  static String _activeContractKey(SmartContractGoal contract) {
+    return '${contract.title.trim()}\x1f${contract.targetCoins}\x1f'
+        '${contract.imagePath ?? ''}\x1f${contract.sportEmoji ?? ''}';
+  }
+
+  /// Чемпион: milestone-push при переходе через порог PRO (80% / 90%).
+  Future<void> catchUpProThresholdPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final percentDisplay = (_data.proPercent * 100).round();
+    final reached = ProThresholdScheduler.milestoneThresholds
+        .where((t) => percentDisplay >= t)
+        .map((t) => t.toString())
+        .toSet();
+    final notified = _data.athleteProThresholdNotifiedKeys.toSet();
+    final newMilestones = reached.difference(notified);
+
+    if (newMilestones.isEmpty) {
+      if (notified.length != reached.length ||
+          !notified.containsAll(reached)) {
+        _data = _data.copyWith(
+          athleteProThresholdNotifiedKeys: reached.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ProThresholdScheduler.showNow(
+      companionId: companionId,
+      proPercent: percentDisplay,
+    );
+
+    _data = _data.copyWith(athleteProThresholdNotifiedKeys: reached.toList());
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Есть накопления и активные цели на рынке — условие для «тихого напоминания».
+  bool hasMarketGoalProgress() {
+    if (_data.balanceNc <= 0) return false;
+    return _data.smartContracts.any((c) => c.approvedOnMarket);
+  }
+
+  DateTime? lastMarketGoalActionAt() {
+    final iso = _data.lastMarketGoalActionAtIso;
+    if (iso == null || iso.isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  /// Базовая отметка: отсчёт бездействия на рынке с текущего момента.
+  Future<void> ensureMarketGoalActionBaseline() async {
+    if (!hasMarketGoalProgress()) return;
+    if (_data.lastMarketGoalActionAtIso?.isNotEmpty == true) return;
+    _data = _data.copyWith(
+      lastMarketGoalActionAtIso: DateTime.now().toIso8601String(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: тихое напоминание о рынке при накоплениях без действий 3+ дня.
+  Future<void> catchUpMarketGoalReminderIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+    if (!hasMarketGoalProgress()) return;
+
+    await ensureMarketGoalActionBaseline();
+
+    final lastActionIso = _data.lastMarketGoalActionAtIso;
+    if (lastActionIso == null || lastActionIso.isEmpty) return;
+    final lastAction = DateTime.tryParse(lastActionIso);
+    if (lastAction == null) return;
+
+    if (!MarketGoalReminderScheduler.isIdlePeriodOver(
+      lastMarketGoalActionAt: lastAction,
+    )) {
+      return;
+    }
+
+    if (_data.lastMarketGoalReminderAnchorIso == lastActionIso) return;
+
+    await MarketGoalReminderScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(lastMarketGoalReminderAnchorIso: lastActionIso);
     await _repository.save(_data);
     notifyListeners();
   }

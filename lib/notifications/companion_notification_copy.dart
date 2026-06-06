@@ -123,4 +123,94 @@ class CompanionNotificationCopy {
         : 'Чемпион, уже 24 часа без действий в системе. '
             'Рынок не ждет! Начни с одного вклада сегодня. — Нил';
   }
+
+  /// Новый вклад появился в очереди аудита регулятора (сценарий 5).
+  static String newAuditBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'В аудите новый вклад. Твоя быстрая обратная связь '
+          'укрепляет команду 💖. — Нилли';
+    }
+    return 'Новый вклад на проверке. Дай решение, '
+        'чтобы не подводить команду! 💪 — Нил';
+  }
+
+  /// Вклад подтверждён — push об успехе чемпиону (сценарий 6).
+  static String contributionApprovedBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Подтверждено ✅ Отличная работа! '
+          'Монеты в сейфе, капитал преумножен. 💰💅 — Нилли';
+    }
+    return 'Вклад подтвержден! Монеты начислены. '
+        'Так строится капитал! 💪💰 — Нил';
+  }
+
+  /// Вклад отклонён — мягкий push с призывом пересдать (сценарий 7).
+  static String contributionRejectedBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Доработай и перезагрузи вклад. '
+          'Это не шаг назад, а настройка курса. 💖 — Нилли';
+    }
+    return 'Вклад вернули на доработку. Исправь и отправь снова. '
+        'Нос по ветру, Чемп. 💪 — Нил';
+  }
+
+  /// 2+ дня без подтверждённых вкладов — антикризисный push (сценарий 8).
+  static String streakRiskBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Звездочка, я соскучилась! Нужен всего один вклад сегодня — '
+          'и мы снова огонь 🧚🔥 — Нилли';
+    }
+    return 'Чемп, пауза затянулась. Рынок кипит! '
+        'Нам нужен камбек! 💪 — Нил';
+  }
+
+  /// Вклады висят в аудите > 12 ч без решения — reminder регулятору (сценарий 9).
+  static String auditOverdueBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Звездочка ждет обратной связи. '
+          'Закроем аудит и сохраним темп. 💖 — Нилли';
+    }
+    return 'Загляни в ожидающие вклады, там есть на что взглянуть. 💪 '
+        'Не подводи пожалуйста команду! — Нил';
+  }
+
+  /// Чемпион запросил новый контракт — push регулятору (сценарий 10).
+  static String contractRequestBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Цель от Чемпиона уже ждет. Подключайся к росту 🚀 — Нилли';
+    }
+    return 'Загляни на Рынок 👁️, Чемп запросил новый контракт! 🤛 — Нил';
+  }
+
+  /// Контракт подтверждён и активен на рынке — push чемпиону (сценарий 11).
+  static String contractActivatedBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Новая цель открыта ✨ '
+          'Начинаем путь к награде уже сегодня. — Нилли';
+    }
+    return 'Новый контракт активирован и ждет тебя на рынке! 🤛 — Нил';
+  }
+
+  /// Достигнут порог PRO — milestone-push (сценарий 12).
+  static String proThresholdBody({
+    required String companionId,
+    required int proPercent,
+  }) {
+    if (companionId == 'nilli') {
+      return 'PRO на высоте: $proPercent% 🎉 '
+          'Ты в сильной форме, продолжай! — Нилли';
+    }
+    return 'PRO $proPercent%! Ты открыл новый уровень преимуществ. '
+        'Отличная дисциплина. — Нил';
+  }
+
+  /// Накопления есть, но давно нет действий на рынке/с целями (сценарий 13).
+  static String marketGoalReminderBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Ты уже накопил базу. '
+          'Давай доведем цель до результата 🏁 — Нилли';
+    }
+    return 'Монеты уже работают на твою цель. '
+        'Проверь рынок и следующий шаг к награде. — Нил';
+  }
 }

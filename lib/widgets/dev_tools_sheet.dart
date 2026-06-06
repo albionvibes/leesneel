@@ -3,7 +3,16 @@ import 'package:provider/provider.dart';
 
 import '../config/app_environment.dart';
 import '../notifications/daily_summary_scheduler.dart';
+import '../notifications/audit_overdue_scheduler.dart';
+import '../notifications/contract_activated_scheduler.dart';
+import '../notifications/contract_request_scheduler.dart';
+import '../notifications/contribution_approved_scheduler.dart';
+import '../notifications/contribution_rejected_scheduler.dart';
+import '../notifications/new_audit_reminder_scheduler.dart';
+import '../notifications/market_goal_reminder_scheduler.dart';
+import '../notifications/pro_threshold_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
+import '../notifications/streak_risk_scheduler.dart';
 import '../notifications/silence_reactivation_scheduler.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
@@ -236,6 +245,251 @@ Future<void> showDevToolsSheet(BuildContext context) async {
                     ),
                   ),
                   child: const Text('Тест push: 24 ч молчания (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await NewAuditReminderScheduler.scheduleTestNewAudit(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «новый вклад на проверке» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFCD34D),
+                    side: BorderSide(
+                      color: const Color(0xFFFCD34D).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: новый вклад в аудите (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ContributionApprovedScheduler.scheduleTestApproved(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «вклад подтверждён» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF6EE7B7),
+                    side: BorderSide(
+                      color: const Color(0xFF6EE7B7).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: вклад подтверждён (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ContributionRejectedScheduler.scheduleTestRejected(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «вклад отклонён» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFCA5A5),
+                    side: BorderSide(
+                      color: const Color(0xFFFCA5A5).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: вклад отклонён (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await StreakRiskScheduler.scheduleTestStreakRisk(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «2+ дня без вкладов» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFDBA74),
+                    side: BorderSide(
+                      color: const Color(0xFFFDBA74).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: риск потери стрика (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await AuditOverdueScheduler.scheduleTestAuditOverdue(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «аудит висит > 12 ч» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFC4B5FD),
+                    side: BorderSide(
+                      color: const Color(0xFFC4B5FD).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: аудит висит > 12 ч (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ContractRequestScheduler.scheduleTestContractRequest(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «запрос контракта» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7DD3FC),
+                    side: BorderSide(
+                      color: const Color(0xFF7DD3FC).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: запрос контракта (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ContractActivatedScheduler.scheduleTestContractActivated(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «контракт активирован» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF86EFAC),
+                    side: BorderSide(
+                      color: const Color(0xFF86EFAC).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: контракт активирован (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await ProThresholdScheduler.scheduleTestProThreshold(
+                      companionId: companionId,
+                      proPercent: 90,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «PRO 90%» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFDE047),
+                    side: BorderSide(
+                      color: const Color(0xFFFDE047).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: порог PRO (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await MarketGoalReminderScheduler
+                        .scheduleTestMarketGoalReminder(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «тихое напоминание о рынке» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFA5B4FC),
+                    side: BorderSide(
+                      color: const Color(0xFFA5B4FC).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: рынок/цель (5 сек)'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
