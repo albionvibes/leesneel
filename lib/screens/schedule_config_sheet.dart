@@ -667,27 +667,52 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
 
   Widget _buildCategoryRow(
       ThemeData theme, List<DepositCategory> categories) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(categories.length, (i) {
-          final selected = i == _selectedCategoryIndex;
-          return Padding(
-            padding:
-                EdgeInsets.only(right: i < categories.length - 1 ? 8 : 0),
-            child: _buildChip(
-              theme,
-              label: categories[i].title,
-              icon: categories[i].icon,
-              selected: selected,
-              onTap: () => setState(() {
-                _selectedCategoryIndex = i;
-                _selectedSubcategoryIndex = 0;
-              }),
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: List.generate(categories.length, (i) {
+              final selected = i == _selectedCategoryIndex;
+              return Padding(
+                padding:
+                    EdgeInsets.only(right: i < categories.length - 1 ? 8 : 0),
+                child: _buildChip(
+                  theme,
+                  label: categories[i].title,
+                  icon: categories[i].icon,
+                  selected: selected,
+                  onTap: () => setState(() {
+                    _selectedCategoryIndex = i;
+                    _selectedSubcategoryIndex = 0;
+                  }),
+                ),
+              );
+            }),
+          ),
+        ),
+        // Fade-gradient справа — сигнал что можно скроллить
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: 48,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      _surfaceColor.withOpacity(0),
+                      _surfaceColor,
+                    ],
+                  ),
+                ),
+              ),
             ),
-          );
-        }),
-      ),
+          ),
+        ),
+      ],
     );
   }
 
