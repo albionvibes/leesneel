@@ -45,6 +45,15 @@ class ExercisesTab extends StatelessWidget {
             entries: data.attentionEntries,
             profile: profile,
           ),
+          if (data.attentionConfig != null &&
+              data.attentionEntries.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            _DetectorHistorySection(
+              entries: data.attentionEntries,
+              streakLength: data.attentionConfig!.streakLength,
+              isRegulator: profile.isRegulator,
+            ),
+          ],
         ],
       ),
     );
@@ -685,6 +694,435 @@ class _RegulatorCommentFieldState extends State<_RegulatorCommentField> {
                 : Text(
                     'Сохранить',
                     style: theme.textTheme.labelMedium?.copyWith(
+                      color: green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final safe = context.read<SafeProvider>();
+    await safe.addAttentionParentComment(widget.entry.dateIso, _ctrl.text);
+    if (mounted) setState(() => _saving = false);
+  }
+}
+
+// ─── История Детектора ───────────────────────────────────────────────────────
+
+class _DetectorHistorySection extends StatelessWidget {
+  const _DetectorHistorySection({
+    required this.entries,
+    required this.streakLength,
+    required this.isRegulator,
+  });
+
+  final List<AttentionEntry> entries;
+  final int streakLength;
+  final bool isRegulator;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final recent = entries.take(7).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'История',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: Colors.white.withValues(alpha: 0.7),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _WeekDots(entries: entries, streakLength: streakLength),
+        const SizedBox(height: 16),
+        ...recent.map(
+          (e) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _HistoryEntryCard(entry: e, isRegulator: isRegulator),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// 7-дневная визуализация стрика
+class _WeekDots extends StatelessWidget {
+  const _WeekDots({required this.entries, required this.streakLength});
+
+  final List<AttentionEntry> entries;
+  final int streakLength;
+
+  static const _dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final green = theme.colorScheme.primary;
+    final dates = entries.map((e) => e.dateIso).toSet();
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: List.generate(7, (i) {
+          final day = today.subtract(Duration(days: 6 - i));
+          final iso =
+              '${day.year.toString().padLeft(4, '0')}-'
+              '${day.month.toString().padLeft(2, '0')}-'
+              '${day.day.toString().padLeft(2, '0')}';
+          final filled = dates.contains(iso);
+          final isToday = i == 6;
+          final weekDay = (day.weekday - 1) % 7; // 0=Пн
+
+          return Column(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: filled
+                      ? green.withValues(alpha: 0.2)
+                      : Colors.white.withValues(alpha: 0.05),
+                  border: Border.all(
+                    color: filled
+                        ? green.withValues(alpha: 0.7)
+                        : Colors.white.withValues(alpha: 0.15),
+                    width: isToday ? 2 : 1,
+                  ),
+                ),
+                child: filled
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: green,
+                        size: 16,
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _dayLabels[weekDay],
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: isToday
+                      ? Colors.white.withValues(alpha: 0.8)
+                      : Colors.white.withValues(alpha: 0.4),
+                  fontSize: 10,
+                  fontWeight:
+                      isToday ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+// Карточка одной записи истории
+class _HistoryEntryCard extends StatelessWidget {
+  const _HistoryEntryCard({
+    required this.entry,
+    required this.isRegulator,
+  });
+
+  final AttentionEntry entry;
+  final bool isRegulator;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                _formatDate(entry.dateIso),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.6),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              // Мини-пропорция цветом
+              _MiniBar(
+                awesomeness: entry.awesomenessCoins,
+                dreams: entry.dreamsCoins,
+                nonsense: entry.nonsenseCoins,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _MiniBucket(
+                label: 'Крутость',
+                value: entry.awesomenessCoins,
+                color: const Color(0xFF16FF76),
+              ),
+              const SizedBox(width: 8),
+              _MiniBucket(
+                label: 'Мечты',
+                value: entry.dreamsCoins,
+                color: const Color(0xFF60A5FA),
+              ),
+              const SizedBox(width: 8),
+              _MiniBucket(
+                label: 'Фигня',
+                value: entry.nonsenseCoins,
+                color: entry.nonsenseCoins >= 5
+                    ? const Color(0xFFFC4848)
+                    : Colors.white.withValues(alpha: 0.4),
+              ),
+            ],
+          ),
+          if (entry.parentComment != null &&
+              entry.parentComment!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _ParentCommentBubble(comment: entry.parentComment!),
+          ],
+          if (isRegulator) ...[
+            const SizedBox(height: 10),
+            _HistoryCommentField(entry: entry),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _formatDate(String iso) {
+    if (iso.length < 10) return iso;
+    final parts = iso.split('-');
+    if (parts.length != 3) return iso;
+    final day = int.tryParse(parts[2]);
+    final month = int.tryParse(parts[1]);
+    if (day == null || month == null) return iso;
+    const months = [
+      '', 'янв', 'фев', 'мар', 'апр', 'май', 'июн',
+      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+    ];
+    final monthName = month >= 1 && month <= 12 ? months[month] : '?';
+    return '$day $monthName';
+  }
+}
+
+class _MiniBar extends StatelessWidget {
+  const _MiniBar({
+    required this.awesomeness,
+    required this.dreams,
+    required this.nonsense,
+  });
+
+  final int awesomeness;
+  final int dreams;
+  final int nonsense;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 60,
+      height: 8,
+      child: Row(
+        children: [
+          Flexible(
+            flex: awesomeness,
+            child: Container(
+              height: 8,
+              color: const Color(0xFF16FF76).withValues(alpha: 0.7),
+            ),
+          ),
+          Flexible(
+            flex: dreams,
+            child: Container(
+              height: 8,
+              color: const Color(0xFF60A5FA).withValues(alpha: 0.7),
+            ),
+          ),
+          Flexible(
+            flex: nonsense,
+            child: Container(
+              height: 8,
+              color: const Color(0xFFFC4848).withValues(alpha: 0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniBucket extends StatelessWidget {
+  const _MiniBucket({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            '$value',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: Colors.white.withValues(alpha: 0.45),
+              fontSize: 9,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Поле для комментария в истории (регулятор)
+class _HistoryCommentField extends StatefulWidget {
+  const _HistoryCommentField({required this.entry});
+
+  final AttentionEntry entry;
+
+  @override
+  State<_HistoryCommentField> createState() => _HistoryCommentFieldState();
+}
+
+class _HistoryCommentFieldState extends State<_HistoryCommentField> {
+  bool _expanded = false;
+  late final TextEditingController _ctrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.entry.parentComment ?? '');
+    _expanded = widget.entry.parentComment != null &&
+        widget.entry.parentComment!.isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final green = theme.colorScheme.primary;
+
+    if (!_expanded) {
+      return TextButton.icon(
+        onPressed: () => setState(() => _expanded = true),
+        icon: Icon(
+          Icons.add_comment_outlined,
+          size: 14,
+          color: green.withValues(alpha: 0.6),
+        ),
+        label: Text(
+          'Добавить комментарий',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: green.withValues(alpha: 0.6),
+          ),
+        ),
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _ctrl,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: Colors.white,
+          ),
+          maxLines: 2,
+          minLines: 1,
+          decoration: InputDecoration(
+            hintText: 'Напиши атлету…',
+            hintStyle: theme.textTheme.bodySmall?.copyWith(
+              color: Colors.white.withValues(alpha: 0.3),
+            ),
+            filled: true,
+            fillColor: Colors.white.withValues(alpha: 0.04),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide:
+                  BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide:
+                  BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide:
+                  BorderSide(color: green.withValues(alpha: 0.5)),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            isDense: true,
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _ctrl.text.trim().isEmpty || _saving ? null : _save,
+            style: TextButton.styleFrom(
+              foregroundColor: green,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: _saving
+                ? SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: green,
+                    ),
+                  )
+                : Text(
+                    'Сохранить',
+                    style: theme.textTheme.labelSmall?.copyWith(
                       color: green,
                       fontWeight: FontWeight.w600,
                     ),

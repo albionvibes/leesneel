@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/safe_dashboard_data.dart';
 import '../notifications/audit_overdue_scheduler.dart';
 import '../notifications/daily_summary_scheduler.dart';
+import '../notifications/detector_reminder_scheduler.dart';
 import '../notifications/market_goal_reminder_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
 import '../notifications/silence_reactivation_scheduler.dart';
@@ -87,8 +88,10 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
         '${(safe.data.proPercent * 100).round()}|${safe.data.athleteProThresholdNotifiedKeys.join(',')}';
     final marketGoalKey =
         '${safe.data.lastMarketGoalActionAtIso ?? ''}|${safe.data.lastMarketGoalReminderAnchorIso ?? ''}|${safe.data.balanceNc}';
+    final detectorKey =
+        '${safe.data.attentionConfig?.notificationHour ?? 'off'}|${safe.data.attentionConfig?.notificationMinute ?? ''}|${safe.data.attentionEntries.length}';
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractActivatedKey|$proKey|$marketGoalKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractActivatedKey|$proKey|$marketGoalKey|$detectorKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
@@ -99,6 +102,7 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final isRegulator = profile.isRegulator;
     final user = context.read<UserProvider>();
 
+    final detectorConfig = safe.data.attentionConfig;
     Future.wait([
       user.ensureMeaningfulActionBaseline(),
       ScheduleReminderScheduler.sync(
@@ -112,6 +116,12 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
         companionId: companionId,
         isRegulator: isRegulator,
         enabled: hasSchedule,
+      ),
+      DetectorReminderScheduler.sync(
+        companionId: companionId,
+        hour: detectorConfig?.notificationHour ?? 20,
+        minute: detectorConfig?.notificationMinute ?? 0,
+        enabled: profile.isAthlete && detectorConfig != null,
       ),
     ]).then((_) async {
       if (!mounted) return;
