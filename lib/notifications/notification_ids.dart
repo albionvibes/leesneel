@@ -77,3 +77,15 @@ abstract final class MarketGoalReminderNotificationIds {
   static const int notificationId = 20011;
   static const int testNotificationId = 9987;
 }
+
+/// Вечернее напоминание заполнить Детектор транзакций.
+abstract final class DetectorReminderNotificationIds {
+  static const int notificationId = 20012;
+  static const int testNotificationId = 9986;
+}
+
+/// Стрик Детектора выполнен — push чемпиону с бонусом.
+abstract final class DetectorStreakNotificationIds {
+  static const int notificationId = 20013;
+  static const int testNotificationId = 9985;
+}

@@ -28,6 +28,7 @@ import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
 import 'athlete_neil_academy_page.dart';
 import 'regulator_neil_academy_page.dart';
+import 'exercises_tab.dart';
 
 /// Результат диалога «Стоимость контракта» (кроме отмены и числа МН).
 enum _ContractCostDialogResult { reject }
@@ -95,6 +96,7 @@ class MainScreen extends StatelessWidget {
                       _buildAuditTab(context, theme, green, profile),
                       _buildMarketTab(context, theme, green, profile),
                       _buildProfileTab(context, theme, green, profile),
+                      ExercisesTab(profile: profile),
                     ],
                   ),
                 ),
@@ -123,6 +125,7 @@ class MainScreen extends StatelessWidget {
     Icons.fact_check_outlined, // Аудит — проверка
     Icons.store_outlined, // Рынок — магазин/торговля
     Icons.person_outline_rounded, // Профиль
+    Icons.psychology_outlined, // Упражнения — осознанность
   ];
 
   List<Widget> _buildNavBarItems(
@@ -136,6 +139,7 @@ class MainScreen extends StatelessWidget {
       'Аудит',
       'Рынок',
       'Профиль',
+      'Упражнения',
     ];
     const iconSize = 28.0;
     final inactiveColor = Colors.white.withOpacity(0.5);
@@ -148,7 +152,7 @@ class MainScreen extends StatelessWidget {
       color: activeColor,
       fontSize: 10,
     );
-    return List.generate(5, (index) {
+    return List.generate(6, (index) {
       final isActive = selectedIndex == index;
       return Padding(
         padding: const EdgeInsets.only(top: 12),
