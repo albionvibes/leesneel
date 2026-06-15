@@ -56,6 +56,15 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   static const _dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  static const _dayFullNames = [
+    'понедельник',
+    'вторник',
+    'среду',
+    'четверг',
+    'пятницу',
+    'субботу',
+    'воскресенье',
+  ];
 
   late _SheetView _view;
 
@@ -65,6 +74,10 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   int _selectedSubcategoryIndex = 0;
   TimeOfDay _eventTime = const TimeOfDay(hour: 16, minute: 0);
   int? _editingEventIndex;
+
+  /// Inline-редактирование времени существующего события (индекс в [_events]).
+  int? _editingTimeEventIndex;
+  TimeOfDay? _editingTimeDraft;
 
   @override
   void initState() {
@@ -117,6 +130,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   // ── Навигация между видами ────────────────────────────────────
 
   void _openFormForNew() {
+    _cancelEditingEventTime();
     setState(() {
       _view = _SheetView.form;
       _editingEventIndex = null;
@@ -127,14 +141,8 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     });
   }
 
-  void _openFormForEdit(int index) {
-    setState(() {
-      _view = _SheetView.form;
-      _loadEventIntoForm(index);
-    });
-  }
-
   void _backToList() {
+    _cancelEditingEventTime();
     setState(() => _view = _SheetView.list);
   }
 
@@ -187,9 +195,127 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   }
 
   Future<void> _deleteEvent(int index) async {
+    if (_editingTimeEventIndex == index) _cancelEditingEventTime();
     final list = List<SafeScheduleEvent>.from(_events);
     if (index >= 0 && index < list.length) list.removeAt(index);
     await widget.safeProvider.setScheduleEvents(list);
+  }
+
+  Future<void> _deleteTaskRow(SafeScheduleEvent event, int dayIndex) async {
+    final idx = _events.indexOf(event);
+    if (_editingTimeEventIndex == idx) _cancelEditingEventTime();
+    await widget.safeProvider.removeScheduleDayFromEvent(event, dayIndex);
+    if (!mounted) return;
+    final editIdx = _editingEventIndex;
+    if (editIdx != null && editIdx >= _events.length) {
+      setState(() => _editingEventIndex = null);
+    }
+  }
+
+  String get _tasksTitle {
+    final indices = _selectedDayIndices;
+    if (indices.isEmpty) return 'Задачи';
+    if (indices.length == 1) {
+      return 'Задачи на ${_dayFullNames[indices.first]}';
+    }
+    final names = indices.map((i) => _dayLabels[i]).join(', ');
+    return 'Задачи на $names';
+  }
+
+  List<({SafeScheduleEvent event, int dayIndex, int eventIndex})>
+      _taskRowsForSelectedDays() {
+    final selected = _selectedDayIndices.toSet();
+    if (selected.isEmpty) return [];
+    final events = _events;
+    final out = <({SafeScheduleEvent event, int dayIndex, int eventIndex})>[];
+    for (var i = 0; i < events.length; i++) {
+      final e = events[i];
+      for (final d in e.dayIndices) {
+        if (selected.contains(d)) {
+          out.add((event: e, dayIndex: d, eventIndex: i));
+        }
+      }
+    }
+    out.sort((a, b) {
+      final aM = a.event.hour * 60 + a.event.minute;
+      final bM = b.event.hour * 60 + b.event.minute;
+      return aM.compareTo(bM);
+    });
+    return out;
+  }
+
+  void _startEditingEventTime(int index) {
+    final events = _events;
+    if (index < 0 || index >= events.length) return;
+    final ev = events[index];
+    setState(() {
+      _editingTimeEventIndex = index;
+      _editingTimeDraft = TimeOfDay(hour: ev.hour, minute: ev.minute);
+    });
+  }
+
+  void _cancelEditingEventTime() {
+    setState(() {
+      _editingTimeEventIndex = null;
+      _editingTimeDraft = null;
+    });
+  }
+
+  Future<void> _pickInlineEditTime() async {
+    final draft = _editingTimeDraft;
+    if (draft == null) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: draft,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.dark(
+            primary: _green,
+            surface: _surfaceColor,
+            onSurface: Colors.white,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) setState(() => _editingTimeDraft = picked);
+  }
+
+  bool _saveEditingEventTime(int index) {
+    final draft = _editingTimeDraft;
+    if (draft == null) return false;
+    final list = List<SafeScheduleEvent>.from(_events);
+    if (index < 0 || index >= list.length) return false;
+    final old = list[index];
+    if (old.hour == draft.hour && old.minute == draft.minute) {
+      _cancelEditingEventTime();
+      return true;
+    }
+    final updated = SafeScheduleEvent(
+      dayIndices: old.dayIndices,
+      categoryId: old.categoryId,
+      subcategoryTitle: old.subcategoryTitle,
+      hour: draft.hour,
+      minute: draft.minute,
+      rewardMH: old.rewardMH,
+    );
+    for (var i = 0; i < list.length; i++) {
+      if (i == index) continue;
+      if (updated.sharesTimeSlotWith(list[i])) {
+        _showFeedback(
+          message:
+              'На это время уже запланировано другое событие. Укажите другое время.',
+          success: false,
+        );
+        return false;
+      }
+    }
+    list[index] = updated;
+    widget.safeProvider.setScheduleEvents(list);
+    widget.onSaved?.call();
+    _cancelEditingEventTime();
+    _showFeedback(message: 'Время обновлено.', success: true);
+    return true;
   }
 
   Future<void> _pickTime() async {
@@ -509,8 +635,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     final icon =
         _iconsByCategoryId[event.categoryId] ?? Icons.event_rounded;
     final daysLabel = _formatDays(event.dayIndices);
-    final timeLabel =
-        _formatTime(TimeOfDay(hour: event.hour, minute: event.minute));
+    final isEditingTime = _editingTimeEventIndex == index;
 
     return Material(
       color: Colors.white.withOpacity(0.06),
@@ -560,14 +685,15 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                           ),
                         ),
                       ),
-                      Text(
-                        timeLabel,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withOpacity(0.5),
-                        ),
+                      Flexible(
+                        child: _buildEventTimeDisplay(theme, event, index),
                       ),
                     ],
                   ),
+                  if (isEditingTime) ...[
+                    const SizedBox(height: 8),
+                    _buildInlineTimeEditActions(theme, index),
+                  ],
                 ],
               ),
             ),
@@ -578,24 +704,195 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            IconButton(
-              icon: Icon(
-                Icons.edit_rounded,
-                size: 18,
-                color: Colors.white.withOpacity(0.35),
+            if (!isEditingTime) _buildEventRowActions(index, onDelete: () => _deleteEvent(index)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEventTimeDisplay(
+    ThemeData theme,
+    SafeScheduleEvent event,
+    int eventIndex,
+  ) {
+    final isEditing = _editingTimeEventIndex == eventIndex;
+    final time = isEditing
+        ? _editingTimeDraft!
+        : TimeOfDay(hour: event.hour, minute: event.minute);
+    final label = _formatTime(time);
+
+    if (!isEditing) {
+      return Text(
+        label,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: Colors.white.withOpacity(0.5),
+        ),
+      );
+    }
+
+    return Material(
+      color: _green.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: _pickInlineEditTime,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: _green,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              onPressed: () => _openFormForEdit(index),
-              tooltip: 'Редактировать',
-            ),
-            IconButton(
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: Color(0xFFE85D5D),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: _green.withOpacity(0.9),
               ),
-              onPressed: () => _deleteEvent(index),
-              tooltip: 'Удалить',
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInlineTimeEditActions(ThemeData theme, int eventIndex) {
+    return Row(
+      children: [
+        TextButton(
+          onPressed: () => _saveEditingEventTime(eventIndex),
+          style: TextButton.styleFrom(
+            foregroundColor: _green,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Сохранить'),
+        ),
+        TextButton(
+          onPressed: _cancelEditingEventTime,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white.withOpacity(0.6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Отмена'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEventRowActions(
+    int eventIndex, {
+    required VoidCallback onDelete,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: Icon(
+            Icons.edit_rounded,
+            size: 18,
+            color: Colors.white.withOpacity(0.35),
+          ),
+          onPressed: () => _startEditingEventTime(eventIndex),
+          tooltip: 'Изменить время',
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            size: 18,
+            color: Color(0xFFE85D5D),
+          ),
+          onPressed: onDelete,
+          tooltip: 'Удалить',
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildExistingTasksSection(ThemeData theme) {
+    final rows = _taskRowsForSelectedDays();
+    if (rows.isEmpty) {
+      return [
+        Text(
+          'Нет запланированных задач',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.white.withOpacity(0.45),
+          ),
+        ),
+      ];
+    }
+    return rows
+        .map(
+          (row) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _buildTaskTile(
+              theme,
+              row.event,
+              row.eventIndex,
+              onDelete: () => _deleteTaskRow(row.event, row.dayIndex),
             ),
+          ),
+        )
+        .toList();
+  }
+
+  Widget _buildTaskTile(
+    ThemeData theme,
+    SafeScheduleEvent event,
+    int eventIndex, {
+    required VoidCallback onDelete,
+  }) {
+    final icon =
+        _iconsByCategoryId[event.categoryId] ?? Icons.event_rounded;
+    final isEditingTime = _editingTimeEventIndex == eventIndex;
+
+    return Material(
+      color: Colors.white.withOpacity(0.06),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: Colors.white.withOpacity(0.75)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.subcategoryTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  _buildEventTimeDisplay(theme, event, eventIndex),
+                  if (isEditingTime) ...[
+                    const SizedBox(height: 6),
+                    _buildInlineTimeEditActions(theme, eventIndex),
+                  ],
+                ],
+              ),
+            ),
+            Text(
+              '${event.rewardMH} МН',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: _green,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (!isEditingTime)
+              _buildEventRowActions(eventIndex, onDelete: onDelete),
           ],
         ),
       ),
@@ -674,6 +971,16 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
         _buildDaysSelector(theme),
         const SizedBox(height: 10),
         _buildAllDaysShortcut(theme),
+        const SizedBox(height: 24),
+        Text(
+          _tasksTitle,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ..._buildExistingTasksSection(theme),
       ],
     );
   }
