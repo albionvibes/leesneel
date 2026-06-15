@@ -64,7 +64,6 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   int _selectedCategoryIndex = 0;
   int _selectedSubcategoryIndex = 0;
   TimeOfDay _eventTime = const TimeOfDay(hour: 16, minute: 0);
-  final _rewardController = TextEditingController(text: '50');
   int? _editingEventIndex;
 
   @override
@@ -90,7 +89,6 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   @override
   void dispose() {
     widget.safeProvider.removeListener(_onSafeProviderChanged);
-    _rewardController.dispose();
     super.dispose();
   }
 
@@ -126,7 +124,6 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
       _selectedCategoryIndex = 0;
       _selectedSubcategoryIndex = 0;
       _eventTime = const TimeOfDay(hour: 16, minute: 0);
-      _rewardController.text = '50';
     });
   }
 
@@ -155,7 +152,6 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     _selectedDays = selected;
 
     _eventTime = TimeOfDay(hour: ev.hour, minute: ev.minute);
-    _rewardController.text = ev.rewardMH.toString();
 
     final categories = _categories;
     if (categories.isNotEmpty) {
@@ -179,6 +175,16 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
 
   List<int> get _selectedDayIndices =>
       List.generate(7, (i) => i).where((i) => _selectedDays[i]).toList();
+
+  int get _selectedSubcategoryRewardMH {
+    final categories = _categories;
+    if (categories.isEmpty) return 0;
+    final cat =
+        categories[_selectedCategoryIndex.clamp(0, categories.length - 1)];
+    final sub = cat.subcategories[
+        _selectedSubcategoryIndex.clamp(0, cat.subcategories.length - 1)];
+    return sub.costMH;
+  }
 
   Future<void> _deleteEvent(int index) async {
     final list = List<SafeScheduleEvent>.from(_events);
@@ -269,8 +275,15 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
         categories[_selectedCategoryIndex.clamp(0, categories.length - 1)];
     final sub = cat.subcategories[
         _selectedSubcategoryIndex.clamp(0, cat.subcategories.length - 1)];
-    final r = int.tryParse(_rewardController.text.trim());
-    final reward = (r != null && r > 0) ? r : 50;
+    final reward = sub.costMH;
+    if (reward <= 0) {
+      _showFeedback(
+        message:
+            'Укажите стоимость вклада в настройках стоимости вкладов.',
+        success: false,
+      );
+      return null;
+    }
     return SafeScheduleEvent(
       dayIndices: days,
       categoryId: cat.id,
@@ -824,6 +837,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   }
 
   Widget _buildRewardField(ThemeData theme) {
+    final reward = _selectedSubcategoryRewardMH;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -835,23 +849,21 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: _rewardController,
-          keyboardType: TextInputType.number,
-          style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Colors.white.withOpacity(0.08),
-            border:
-                OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide:
-                  BorderSide(color: Colors.white.withOpacity(0.15)),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: LeesneelLayout.gutter,
-              vertical: 12,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: LeesneelLayout.gutter,
+            vertical: 12,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.06),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: Text(
+            '$reward',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: Colors.white.withOpacity(0.45),
             ),
           ),
         ),
