@@ -71,26 +71,6 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
     return n;
   }
 
-  List<({SafeScheduleEvent event, int dayIndex})> _eventsForAllTab() {
-    final out = <({SafeScheduleEvent event, int dayIndex})>[];
-    for (final e in widget.events) {
-      final days = [...e.dayIndices]..sort();
-      for (final d in days) {
-        if (d >= 0 && d <= 6) {
-          out.add((event: e, dayIndex: d));
-        }
-      }
-    }
-    out.sort((a, b) {
-      final c = a.dayIndex.compareTo(b.dayIndex);
-      if (c != 0) return c;
-      final aM = a.event.hour * 60 + a.event.minute;
-      final bM = b.event.hour * 60 + b.event.minute;
-      return aM.compareTo(bM);
-    });
-    return out;
-  }
-
   String _formatTime(int hour, int minute) {
     return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   }
@@ -134,6 +114,125 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
     );
   }
 
+  Widget _daySectionHeader(ThemeData theme, Color green, int dayIndex) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Text(
+            _tabLabels[dayIndex],
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: green.withOpacity(0.88),
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Divider(
+              color: Colors.white.withOpacity(0.14),
+              height: 1,
+              thickness: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _eventRow(
+    ThemeData theme,
+    Color green,
+    SafeScheduleEvent event,
+    int dayIndex,
+  ) {
+    final st = _slotStatusStyle(green, event, dayIndex);
+    final icon = _iconsByCategoryId[event.categoryId] ?? Icons.category_rounded;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              icon,
+              size: 16,
+              color: Colors.white.withOpacity(0.7),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.subcategoryTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withOpacity(0.95),
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  _formatTime(event.hour, event.minute),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Colors.white.withOpacity(0.55),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${event.rewardMH} МН',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: green.withOpacity(0.9),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+              Text(
+                st.label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: st.color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          _parentDeleteTrailing(event, dayIndex),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _allTabChildren(ThemeData theme, Color green) {
+    final widgets = <Widget>[];
+    for (var d = 0; d < 7; d++) {
+      final dayEvents = _eventsForDay(d);
+      if (dayEvents.isEmpty) continue;
+      if (widgets.isNotEmpty) {
+        widgets.add(const SizedBox(height: 4));
+      }
+      widgets.add(_daySectionHeader(theme, green, d));
+      for (final e in dayEvents) {
+        widgets.add(_eventRow(theme, green, e, d));
+      }
+    }
+    return widgets;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -142,7 +241,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
     final dayIndex = _selectedDayIndex;
     final isAllTab = dayIndex == _allTabIndex;
     final events = isAllTab ? null : _eventsForDay(dayIndex);
-    final allRows = isAllTab ? _eventsForAllTab() : null;
+    final allTabChildren = isAllTab ? _allTabChildren(theme, green) : null;
     final isToday = !isAllTab && dayIndex == todayIdx;
 
     return Column(
@@ -239,7 +338,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
               ),
               const SizedBox(height: 8),
               if (isAllTab)
-                ...(allRows!.isEmpty
+                ...(allTabChildren!.isEmpty
                     ? [
                         Text(
                           'На неделю заявок нет',
@@ -248,77 +347,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                           ),
                         ),
                       ]
-                    : allRows.map((row) {
-                        final e = row.event;
-                        final st = _slotStatusStyle(green, e, row.dayIndex);
-                        final icon = _iconsByCategoryId[e.categoryId] ?? Icons.category_rounded;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  icon,
-                                  size: 16,
-                                  color: Colors.white.withOpacity(0.7),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      e.subcategoryTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        color: Colors.white.withOpacity(0.95),
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.2,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 1),
-                                    Text(
-                                      '${_tabLabels[row.dayIndex]} · ${_formatTime(e.hour, e.minute)}',
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                        color: Colors.white.withOpacity(0.55),
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${e.rewardMH} МН',
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      color: green.withOpacity(0.9),
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  Text(
-                                    st.label,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: st.color,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              _parentDeleteTrailing(e, row.dayIndex),
-                            ],
-                          ),
-                        );
-                      }))
+                    : allTabChildren)
               else if (events!.isEmpty)
                 Text(
                   'На этот день заявок нет',
@@ -327,76 +356,7 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
                   ),
                 )
               else
-                ...events.map((e) {
-                  final st = _slotStatusStyle(green, e, dayIndex);
-                  final icon = _iconsByCategoryId[e.categoryId] ?? Icons.category_rounded;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Icon(
-                            icon,
-                            size: 16,
-                            color: Colors.white.withOpacity(0.7),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                e.subcategoryTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: Colors.white.withOpacity(0.95),
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.2,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(
-                                _formatTime(e.hour, e.minute),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: Colors.white.withOpacity(0.55),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${e.rewardMH} МН',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: green.withOpacity(0.9),
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                            Text(
-                              st.label,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: st.color,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        _parentDeleteTrailing(e, dayIndex),
-                      ],
-                    ),
-                  );
-                }),
+                ...events.map((e) => _eventRow(theme, green, e, dayIndex)),
             ],
           ),
         ),
