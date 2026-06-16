@@ -191,6 +191,16 @@ class CompanionNotificationCopy {
     return 'Новый контракт активирован и ждет тебя на рынке! 🤛 — Нил';
   }
 
+  /// Запрос контракта отклонён регулятором — push чемпиону.
+  static String contractRequestRejectedBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Регулятор отклонил запрос на контракт. '
+          'Подумай ещё — действительно ли тебе это нужно! — Нилли';
+    }
+    return 'Регулятор отклонил запрос на контракт. '
+        'Подумай ещё — действительно ли тебе это нужно! — Нил';
+  }
+
   /// Достигнут порог PRO — milestone-push (сценарий 12).
   static String proThresholdBody({
     required String companionId,

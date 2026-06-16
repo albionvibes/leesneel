@@ -76,7 +76,12 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final overdueKey =
         safe.data.regulatorAuditOverdueNotifiedKeys.join(',');
     final contractRequestKey = safe.data.pendingContractRequests
+        .where((e) => e.isPending)
         .map((e) => e.requestedAtIso)
+        .join(',');
+    final contractRequestRejectedKey = safe.data.pendingContractRequests
+        .where((e) => e.isRejected)
+        .map((e) => e.rejectedAtIso ?? '')
         .join(',');
     final contractActivatedKey = safe.data.smartContracts
         .where((c) => c.approvedOnMarket)
@@ -88,7 +93,7 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
     final marketGoalKey =
         '${safe.data.lastMarketGoalActionAtIso ?? ''}|${safe.data.lastMarketGoalReminderAnchorIso ?? ''}|${safe.data.balanceNc}';
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractActivatedKey|$proKey|$marketGoalKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractRequestRejectedKey|$contractActivatedKey|$proKey|$marketGoalKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
@@ -177,6 +182,11 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
       await safe.catchUpContractRequestPushIfDue(
         companionId: companionId,
         isRegulator: isRegulator,
+      );
+
+      await safe.catchUpContractRequestRejectedPushIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
       );
 
       await safe.catchUpContractActivatedPushIfDue(

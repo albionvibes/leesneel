@@ -12,6 +12,7 @@ import '../models/safe_dashboard_data.dart';
 import '../notifications/audit_overdue_scheduler.dart';
 import '../notifications/companion_notification_copy.dart';
 import '../notifications/contract_activated_scheduler.dart';
+import '../notifications/contract_request_rejected_scheduler.dart';
 import '../notifications/contract_request_scheduler.dart';
 import '../notifications/contribution_approved_scheduler.dart';
 import '../notifications/contribution_rejected_scheduler.dart';
@@ -563,10 +564,60 @@ class SafeProvider with ChangeNotifier {
   }
 
   /// Отклонить запрос атлета без публикации на рынке.
-  Future<bool> rejectContractRequest({required int requestIndex}) async {
+  Future<bool> rejectContractRequest({required String requestedAtIso}) async {
     final pending = _data.pendingContractRequests;
-    if (requestIndex < 0 || requestIndex >= pending.length) return false;
-    final nextPending = [...pending]..removeAt(requestIndex);
+    final index = pending.indexWhere((e) => e.requestedAtIso == requestedAtIso);
+    if (index < 0) return false;
+    final item = pending[index];
+    if (!item.isPending) return false;
+    final rejectedAtIso = DateTime.now().toIso8601String();
+    final updated = ContractRequestItem(
+      rewardName: item.rewardName,
+      imagePath: item.imagePath,
+      sportEmoji: item.sportEmoji,
+      requestedAtIso: item.requestedAtIso,
+      status: ContractRequestStatus.rejected,
+      rejectedAtIso: rejectedAtIso,
+    );
+    final nextPending = [...pending]..[index] = updated;
+    _data = _data.copyWith(pendingContractRequests: nextPending);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return true;
+  }
+
+  /// Повторно отправить отклонённый запрос атлета регулятору.
+  Future<bool> resubmitContractRequest({required String requestedAtIso}) async {
+    final pending = _data.pendingContractRequests;
+    final index = pending.indexWhere((e) => e.requestedAtIso == requestedAtIso);
+    if (index < 0) return false;
+    final item = pending[index];
+    if (!item.isRejected) return false;
+    final updated = ContractRequestItem(
+      rewardName: item.rewardName,
+      imagePath: item.imagePath,
+      sportEmoji: item.sportEmoji,
+      requestedAtIso: DateTime.now().toIso8601String(),
+      status: ContractRequestStatus.pending,
+    );
+    final nextPending = [...pending]..[index] = updated;
+    _data = _data.copyWith(
+      pendingContractRequests: nextPending,
+      lastMarketGoalActionAtIso: DateTime.now().toIso8601String(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return true;
+  }
+
+  /// Удалить запрос контракта из списка (например, после отклонения).
+  Future<bool> removeContractRequest({required String requestedAtIso}) async {
+    final pending = _data.pendingContractRequests;
+    final index = pending.indexWhere((e) => e.requestedAtIso == requestedAtIso);
+    if (index < 0) return false;
+    final nextPending = [...pending]..removeAt(index);
     _data = _data.copyWith(pendingContractRequests: nextPending);
     await _repository.save(_data);
     notifyListeners();
@@ -576,13 +627,16 @@ class SafeProvider with ChangeNotifier {
 
   /// Подтвердить запрос атлета: убрать из очереди и выложить контракт на рынок.
   Future<bool> confirmContractRequest({
-    required int requestIndex,
+    required String requestedAtIso,
     required int targetCoins,
   }) async {
     final pending = _data.pendingContractRequests;
-    if (requestIndex < 0 || requestIndex >= pending.length) return false;
+    final requestIndex =
+        pending.indexWhere((e) => e.requestedAtIso == requestedAtIso);
+    if (requestIndex < 0) return false;
     if (targetCoins < 1) return false;
     final item = pending[requestIndex];
+    if (!item.isPending) return false;
     final nextPending = [...pending]..removeAt(requestIndex);
     final goal = SmartContractGoal(
       title: item.rewardName,
@@ -1088,6 +1142,7 @@ class SafeProvider with ChangeNotifier {
     if (!isRegulator) return;
 
     final requestKeys = _data.pendingContractRequests
+        .where((e) => e.isPending)
         .map((e) => e.requestedAtIso)
         .where((iso) => iso.isNotEmpty)
         .toSet();
@@ -1109,6 +1164,43 @@ class SafeProvider with ChangeNotifier {
 
     _data = _data.copyWith(
       regulatorContractRequestNotifiedKeys: requestKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: push при отклонении запроса контракта регулятором.
+  /// Дедупликация по [ContractRequestItem.rejectedAtIso].
+  Future<void> catchUpContractRequestRejectedPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final rejectedKeys = _data.pendingContractRequests
+        .where((e) => e.isRejected)
+        .map((e) => e.rejectedAtIso)
+        .whereType<String>()
+        .where((iso) => iso.isNotEmpty)
+        .toSet();
+    final notified = _data.athleteContractRequestRejectedNotifiedKeys.toSet();
+    final newKeys = rejectedKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != rejectedKeys.length ||
+          !notified.containsAll(rejectedKeys)) {
+        _data = _data.copyWith(
+          athleteContractRequestRejectedNotifiedKeys: rejectedKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await ContractRequestRejectedScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      athleteContractRequestRejectedNotifiedKeys: rejectedKeys.toList(),
     );
     await _repository.save(_data);
     notifyListeners();

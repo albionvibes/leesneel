@@ -525,6 +525,9 @@ class MainScreen extends StatelessWidget {
     final marketBalance = data.balanceNc;
     final hasMarketDiscount = data.proPercent >= 0.8;
     final pendingContractRequests = data.pendingContractRequests;
+    final visibleContractRequests = isAthlete
+        ? pendingContractRequests
+        : pendingContractRequests.where((r) => r.isPending).toList();
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
@@ -631,7 +634,7 @@ class MainScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          if (pendingContractRequests.isNotEmpty) ...[
+          if (visibleContractRequests.isNotEmpty) ...[
             Text(
               isAthlete
                   ? 'Мои запросы контрактов'
@@ -642,17 +645,16 @@ class MainScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            for (var i = 0; i < pendingContractRequests.length; i++) ...[
+            for (var i = 0; i < visibleContractRequests.length; i++) ...[
               _buildContractRequestCard(
                 context: context,
                 theme: theme,
                 green: green,
-                request: pendingContractRequests[i],
+                request: visibleContractRequests[i],
                 isRegulator: profile.isRegulator,
                 safe: safe,
-                requestIndex: i,
               ),
-              if (i != pendingContractRequests.length - 1)
+              if (i != visibleContractRequests.length - 1)
                 const SizedBox(height: 10),
             ],
             const SizedBox(height: 24),
@@ -1118,67 +1120,124 @@ class MainScreen extends StatelessWidget {
     required ContractRequestItem request,
     required bool isRegulator,
     required SafeProvider safe,
-    required int requestIndex,
   }) {
     final createdLabel = _requestDateLabel(request.requestedAtIso);
+    final isRejected = request.isRejected;
+    const rejectRed = Color(0xFFE53935);
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              request.sportEmoji ?? '🤝',
-              style: const TextStyle(fontSize: 24),
-            ),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  request.sportEmoji ?? '🤝',
+                  style: const TextStyle(fontSize: 24),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      request.rewardName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isRejected
+                          ? 'Отклонён Регулятором'
+                          : 'Запрошено: $createdLabel',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isRejected
+                            ? rejectRed.withOpacity(0.9)
+                            : Colors.white.withOpacity(0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isRegulator)
+                FilledButton(
+                  onPressed: () => _onConfirmAthleteContractRequest(
+                    context,
+                    safe: safe,
+                    requestedAtIso: request.requestedAtIso,
+                    request: request,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.black,
+                  ),
+                  child: const Text('Проверить'),
+                )
+              else if (!isRejected)
+                FilledButton(
+                  onPressed: null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.black,
+                    disabledBackgroundColor: green.withOpacity(0.35),
+                    disabledForegroundColor: Colors.black.withOpacity(0.7),
+                  ),
+                  child: const Text('Ожидает'),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (!isRegulator && isRejected) ...[
+            const SizedBox(height: 12),
+            Row(
               children: [
-                Text(
-                  request.rewardName,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _onResubmitContractRequest(
+                      context,
+                      safe: safe,
+                      requestedAtIso: request.requestedAtIso,
+                      rewardName: request.rewardName,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: green,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Запросить снова'),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Запрошено: $createdLabel',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withOpacity(0.65),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _onRemoveContractRequest(
+                      context,
+                      safe: safe,
+                      requestedAtIso: request.requestedAtIso,
+                      rewardName: request.rewardName,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: rejectRed,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Удалить'),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-          FilledButton(
-            onPressed: isRegulator
-                ? () => _onConfirmAthleteContractRequest(
-                    context,
-                    safe: safe,
-                    requestIndex: requestIndex,
-                    request: request,
-                  )
-                : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.black,
-              disabledBackgroundColor: green.withOpacity(0.35),
-              disabledForegroundColor: Colors.black.withOpacity(0.7),
-            ),
-            child: Text(isRegulator ? 'Проверить' : 'Ожидает'),
-          ),
+          ],
         ],
       ),
     );
@@ -1187,7 +1246,7 @@ class MainScreen extends StatelessWidget {
   Future<void> _onConfirmAthleteContractRequest(
     BuildContext context, {
     required SafeProvider safe,
-    required int requestIndex,
+    required String requestedAtIso,
     required ContractRequestItem request,
   }) async {
     final outcome = await _promptTargetCoinsForContract(
@@ -1196,7 +1255,9 @@ class MainScreen extends StatelessWidget {
     );
     if (!context.mounted || outcome == null) return;
     if (outcome == _ContractCostDialogResult.reject) {
-      final ok = await safe.rejectContractRequest(requestIndex: requestIndex);
+      final ok = await safe.rejectContractRequest(
+        requestedAtIso: requestedAtIso,
+      );
       if (!context.mounted) return;
       if (ok) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1211,7 +1272,7 @@ class MainScreen extends StatelessWidget {
     }
     if (outcome is! int) return;
     final ok = await safe.confirmContractRequest(
-      requestIndex: requestIndex,
+      requestedAtIso: requestedAtIso,
       targetCoins: outcome,
     );
     if (!context.mounted) return;
@@ -1226,112 +1287,49 @@ class MainScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _onResubmitContractRequest(
+    BuildContext context, {
+    required SafeProvider safe,
+    required String requestedAtIso,
+    required String rewardName,
+  }) async {
+    final ok = await safe.resubmitContractRequest(
+      requestedAtIso: requestedAtIso,
+    );
+    if (!context.mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Запрос на контракт «$rewardName» снова отправлен Регулятору.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onRemoveContractRequest(
+    BuildContext context, {
+    required SafeProvider safe,
+    required String requestedAtIso,
+    required String rewardName,
+  }) async {
+    final ok = await safe.removeContractRequest(
+      requestedAtIso: requestedAtIso,
+    );
+    if (!context.mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Запрос на контракт «$rewardName» удалён.')),
+    );
+  }
+
   Future<Object?> _promptTargetCoinsForContract(
     BuildContext context, {
     required String rewardName,
-  }) async {
-    final controller = TextEditingController();
-    const rejectRed = Color(0xFFE53935);
-    final result = await showDialog<Object>(
+  }) {
+    return showDialog<Object>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF0D1016),
-          title: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Стоимость контракта',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                icon: const Icon(Icons.close_rounded),
-                color: Colors.white.withOpacity(0.72),
-                tooltip: 'Закрыть',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                rewardName,
-                style: TextStyle(color: Colors.white.withOpacity(0.72)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Монеты Нила (МН)',
-                  hintText: 'Например: 500',
-                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
-                  labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: Colors.white.withOpacity(0.2),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF16FF76),
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(
-                        _ContractCostDialogResult.reject,
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: rejectRed,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text('Отказаться'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        final n = int.tryParse(controller.text.trim());
-                        if (n != null && n >= 1) {
-                          Navigator.of(dialogContext).pop(n);
-                        }
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF16FF76),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text('На рынок'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (dialogContext) =>
+          _ContractCostDialog(rewardName: rewardName),
     );
-    controller.dispose();
-    return result;
   }
 
   Widget _buildAuditCard({
@@ -2062,6 +2060,122 @@ class _HeaderChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Диалог ввода стоимости контракта регулятором.
+class _ContractCostDialog extends StatefulWidget {
+  const _ContractCostDialog({required this.rewardName});
+
+  final String rewardName;
+
+  @override
+  State<_ContractCostDialog> createState() => _ContractCostDialogState();
+}
+
+class _ContractCostDialogState extends State<_ContractCostDialog> {
+  late final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const rejectRed = Color(0xFFE53935);
+    return AlertDialog(
+      backgroundColor: const Color(0xFF0D1016),
+      title: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Стоимость контракта',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded),
+            color: Colors.white.withOpacity(0.72),
+            tooltip: 'Закрыть',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints(minWidth: 36, minHeight: 36),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.rewardName,
+            style: TextStyle(color: Colors.white.withOpacity(0.72)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              labelText: 'Монеты Нила (МН)',
+              hintText: 'Например: 500',
+              hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
+              labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(
+                  color: Color(0xFF16FF76),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _ContractCostDialogResult.reject,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: rejectRed,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('Отказаться'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () {
+                    final n = int.tryParse(_controller.text.trim());
+                    if (n != null && n >= 1) {
+                      Navigator.of(context).pop(n);
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16FF76),
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('На рынок'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

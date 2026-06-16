@@ -77,3 +77,9 @@ abstract final class MarketGoalReminderNotificationIds {
   static const int notificationId = 20011;
   static const int testNotificationId = 9987;
 }
+
+/// Регулятор отклонил запрос контракта — push чемпиону.
+abstract final class ContractRequestRejectedNotificationIds {
+  static const int notificationId = 20012;
+  static const int testNotificationId = 9986;
+}

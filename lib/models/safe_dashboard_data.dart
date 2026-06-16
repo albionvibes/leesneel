@@ -99,6 +99,7 @@ class SafeDashboardData {
     this.lastStreakRiskPushAnchorIso,
     this.regulatorAuditOverdueNotifiedKeys = const [],
     this.regulatorContractRequestNotifiedKeys = const [],
+    this.athleteContractRequestRejectedNotifiedKeys = const [],
     this.athleteContractActivatedNotifiedKeys = const [],
     this.athleteProThresholdNotifiedKeys = const [],
     this.lastMarketGoalActionAtIso,
@@ -186,6 +187,9 @@ class SafeDashboardData {
   /// Ключи (requestedAtIso) запросов контрактов, о которых регулятору уже отправлен push.
   final List<String> regulatorContractRequestNotifiedKeys;
 
+  /// Ключи (rejectedAtIso) отклонённых запросов контрактов, о которых атлету уже отправлен push.
+  final List<String> athleteContractRequestRejectedNotifiedKeys;
+
   /// Ключи активных контрактов на рынке, о которых атлету уже отправлен push.
   final List<String> athleteContractActivatedNotifiedKeys;
 
@@ -226,6 +230,7 @@ class SafeDashboardData {
     Object? lastStreakRiskPushAnchorIso = _unset,
     List<String>? regulatorAuditOverdueNotifiedKeys,
     List<String>? regulatorContractRequestNotifiedKeys,
+    List<String>? athleteContractRequestRejectedNotifiedKeys,
     List<String>? athleteContractActivatedNotifiedKeys,
     List<String>? athleteProThresholdNotifiedKeys,
     Object? lastMarketGoalActionAtIso = _unset,
@@ -284,6 +289,9 @@ class SafeDashboardData {
       regulatorContractRequestNotifiedKeys:
           regulatorContractRequestNotifiedKeys ??
               this.regulatorContractRequestNotifiedKeys,
+      athleteContractRequestRejectedNotifiedKeys:
+          athleteContractRequestRejectedNotifiedKeys ??
+              this.athleteContractRequestRejectedNotifiedKeys,
       athleteContractActivatedNotifiedKeys:
           athleteContractActivatedNotifiedKeys ??
               this.athleteContractActivatedNotifiedKeys,
@@ -329,6 +337,8 @@ class SafeDashboardData {
     'regulatorAuditOverdueNotifiedKeys': regulatorAuditOverdueNotifiedKeys,
     'regulatorContractRequestNotifiedKeys':
         regulatorContractRequestNotifiedKeys,
+    'athleteContractRequestRejectedNotifiedKeys':
+        athleteContractRequestRejectedNotifiedKeys,
     'athleteContractActivatedNotifiedKeys': athleteContractActivatedNotifiedKeys,
     'athleteProThresholdNotifiedKeys': athleteProThresholdNotifiedKeys,
     'lastMarketGoalActionAtIso': lastMarketGoalActionAtIso,
@@ -452,6 +462,11 @@ class SafeDashboardData {
               const [],
       regulatorContractRequestNotifiedKeys:
           (json['regulatorContractRequestNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteContractRequestRejectedNotifiedKeys:
+          (json['athleteContractRequestRejectedNotifiedKeys'] as List<dynamic>?)
                   ?.map((e) => e.toString())
                   .toList() ??
               const [],
@@ -616,6 +631,9 @@ class DailySummaryPushEntry {
   }
 }
 
+/// Статус запроса контракта от атлета.
+enum ContractRequestStatus { pending, rejected }
+
 /// Запрос от атлета на добавление нового контракта в «Рынок».
 class ContractRequestItem {
   const ContractRequestItem({
@@ -623,26 +641,41 @@ class ContractRequestItem {
     this.imagePath,
     this.sportEmoji,
     required this.requestedAtIso,
+    this.status = ContractRequestStatus.pending,
+    this.rejectedAtIso,
   });
 
   final String rewardName;
   final String? imagePath;
   final String? sportEmoji;
   final String requestedAtIso;
+  final ContractRequestStatus status;
+  final String? rejectedAtIso;
+
+  bool get isPending => status == ContractRequestStatus.pending;
+  bool get isRejected => status == ContractRequestStatus.rejected;
 
   Map<String, dynamic> toJson() => {
     'rewardName': rewardName,
     'imagePath': imagePath,
     'sportEmoji': sportEmoji,
     'requestedAtIso': requestedAtIso,
+    'status': status.name,
+    if (rejectedAtIso != null) 'rejectedAtIso': rejectedAtIso,
   };
 
   static ContractRequestItem fromJson(Map<String, dynamic> json) {
+    final statusRaw = json['status'] as String?;
+    final status = statusRaw == ContractRequestStatus.rejected.name
+        ? ContractRequestStatus.rejected
+        : ContractRequestStatus.pending;
     return ContractRequestItem(
       rewardName: json['rewardName'] as String? ?? '',
       imagePath: json['imagePath'] as String?,
       sportEmoji: json['sportEmoji'] as String?,
       requestedAtIso: json['requestedAtIso'] as String? ?? '',
+      status: status,
+      rejectedAtIso: json['rejectedAtIso'] as String?,
     );
   }
 }
