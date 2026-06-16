@@ -177,8 +177,11 @@ class UserProvider with ChangeNotifier {
   }
 
   Future<void> signOut({bool clearLocalSafe = false}) async {
+    await _session.setOnboardingComplete(false);
+    await _session.saveInitialNavIndex(null);
     _profile = null;
     _sessionComplete = false;
+    _initialNavIndex = null;
     notifyListeners();
     await load();
   }
