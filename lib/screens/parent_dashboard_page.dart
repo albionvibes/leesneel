@@ -1471,8 +1471,6 @@ class _DepositTypeButton extends StatelessWidget {
                 ),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.max,
                 children: [
                   Icon(
                     enabled ? icon : Icons.lock_outline_rounded,
@@ -1480,7 +1478,7 @@ class _DepositTypeButton extends StatelessWidget {
                     size: 18,
                   ),
                   const SizedBox(width: 6),
-                  Flexible(
+                  Expanded(
                     child: Text(
                       label,
                       maxLines: labelMaxLines,

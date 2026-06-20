@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../data/sports_icons.dart';
+import '../theme/leesneel_theme.dart';
 import '../models/contract_draft.dart';
 import '../models/user_profile.dart';
 import '../providers/user_provider.dart';
@@ -359,7 +360,10 @@ class _NewContractSheetState extends State<_NewContractSheet>
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(emoji, style: const TextStyle(fontSize: 24)),
+              child: Text(
+                emoji,
+                style: LeesneelTheme.cardEmoji,
+              ),
             ),
           );
         },
