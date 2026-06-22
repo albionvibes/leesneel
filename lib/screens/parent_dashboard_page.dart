@@ -539,30 +539,37 @@ class _SafeTabContentState extends State<SafeTabContent> {
   ) {
     final cats = _categoriesForChampion(data);
     final costReady = data.hasContributionCostSetup;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        // Выше ratio — ниже плитка (ближе к компактному макету).
-        childAspectRatio: 2.15,
-      ),
-      itemCount: cats.length,
-      itemBuilder: (context, index) {
-        final cat = cats[index];
-        final unlocked =
-            costReady && _isDepositCategoryUnlocked(data, cat.id);
-        return _DepositTypeButton(
-          icon: cat.icon,
-          label: championSafeDepositButtonLabel(cat),
-          accentColor: depositCategorySafeAccentColor(cat.id),
-          labelMaxLines: 2,
-          enabled: unlocked,
-          onTap: () => _onChampionCategoryTap(context, data, cat.id),
-        );
-      },
+
+    Widget buildButton(DepositCategory cat) {
+      final unlocked =
+          costReady && _isDepositCategoryUnlocked(data, cat.id);
+      return _DepositTypeButton(
+        icon: cat.icon,
+        title: cat.title,
+        accentColor: depositCategorySafeAccentColor(cat.id),
+        enabled: unlocked,
+        onTap: () => _onChampionCategoryTap(context, data, cat.id),
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < cats.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: buildButton(cats[i])),
+              const SizedBox(width: 10),
+              Expanded(
+                child: i + 1 < cats.length
+                    ? buildButton(cats[i + 1])
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -1426,73 +1433,148 @@ class _DashboardTile extends StatelessWidget {
 class _DepositTypeButton extends StatelessWidget {
   const _DepositTypeButton({
     required this.icon,
-    required this.label,
+    required this.title,
     required this.accentColor,
     required this.onTap,
-    this.labelMaxLines = 1,
+    this.caption = 'Вклад',
     this.enabled = true,
   });
 
   final IconData icon;
-  final String label;
+  final String title;
+  final String caption;
   final Color accentColor;
   final VoidCallback onTap;
-  final int labelMaxLines;
   final bool enabled;
+
+  static const _pillRadius = 50.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = enabled ? accentColor : accentColor.withOpacity(0.45);
+    final radius = BorderRadius.circular(_pillRadius);
+
     return Opacity(
       opacity: enabled ? 1 : 0.55,
-      child: _GlassCard(
-        padding: EdgeInsets.zero,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withOpacity(0.28), width: 1),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    accent.withOpacity(0.12),
-                    accent.withOpacity(0.04),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.65, 1.0],
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    enabled ? icon : Icons.lock_outline_rounded,
-                    color: accent,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: labelMaxLines,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.start,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        height: 1.12,
-                      ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: accent.withOpacity(0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Material(
+              color: const Color(0x0DFFFFFF),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                splashColor: accent.withOpacity(0.14),
+                highlightColor: accent.withOpacity(0.08),
+                child: Ink(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: accent.withOpacity(0.3), width: 1),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        accent.withOpacity(0.16),
+                        accent.withOpacity(0.07),
+                        accent.withOpacity(0.03),
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
                     ),
                   ),
-                ],
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 22,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withOpacity(0.14),
+                                Colors.white.withOpacity(0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                enabled ? icon : Icons.lock_outline_rounded,
+                                color: accent,
+                                size: 17,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    caption,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: Colors.white.withOpacity(0.55),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.0,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    title,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: accent,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      height: 1.12,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
