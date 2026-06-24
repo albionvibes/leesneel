@@ -266,22 +266,28 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final config = AttentionConfig(
-      dailyNc: _dailyNc,
-      streakLength: _streakLength,
-      streakRewardNc: _streakRewardNc,
-      notificationHour: _notifHour,
-    );
-    final safe = context.read<SafeProvider>();
-    await safe.activateDetector(config);
-    if (mounted) Navigator.of(context).pop();
+    try {
+      final config = AttentionConfig(
+        dailyNc: _dailyNc,
+        streakLength: _streakLength,
+        streakRewardNc: _streakRewardNc,
+        notificationHour: _notifHour,
+      );
+      await context.read<SafeProvider>().activateDetector(config);
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _deactivate() async {
     setState(() => _saving = true);
-    final safe = context.read<SafeProvider>();
-    await safe.deactivateDetector();
-    if (mounted) Navigator.of(context).pop();
+    try {
+      await context.read<SafeProvider>().deactivateDetector();
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }
 
