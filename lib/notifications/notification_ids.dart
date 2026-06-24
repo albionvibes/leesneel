@@ -83,3 +83,15 @@ abstract final class ContractRequestRejectedNotificationIds {
   static const int notificationId = 20012;
   static const int testNotificationId = 9986;
 }
+
+/// Вечернее напоминание заполнить Детектор транзакций.
+abstract final class DetectorReminderNotificationIds {
+  static const int notificationId = 20013;
+  static const int testNotificationId = 9985;
+}
+
+/// Стрик Детектора выполнен — push чемпиону с бонусом.
+abstract final class DetectorStreakNotificationIds {
+  static const int notificationId = 20014;
+  static const int testNotificationId = 9984;
+}

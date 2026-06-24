@@ -29,6 +29,7 @@ import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
 import 'athlete_neil_academy_page.dart';
 import 'regulator_neil_academy_page.dart';
+import 'exercises_tab.dart';
 
 /// Результат диалога «Стоимость контракта» (кроме отмены и числа МН).
 enum _ContractCostDialogResult { reject }
@@ -60,29 +61,27 @@ class MainScreen extends StatelessWidget {
             bottom: 25,
             child: Column(
               children: [
-                // Верхняя панель: только не на вкладке Сейф
-                if (selectedIndex != 0)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        _HeaderChip(
-                          icon: Icons.school_rounded,
-                          label: CompanionCopy.academyTitle(profile.companionId),
-                          onTap: () => _openNeilAcademy(context, profile),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.notifications_outlined),
-                          color: Colors.white,
-                          onPressed: () {},
-                        ),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
                   ),
+                  child: Row(
+                    children: [
+                      _HeaderChip(
+                        icon: Icons.school_rounded,
+                        label: CompanionCopy.academyTitle(profile.companionId),
+                        onTap: () => _openNeilAcademy(context, profile),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.notifications_outlined),
+                        color: Colors.white,
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                ),
                 // Контент выбранной вкладки
                 Expanded(
                   child: IndexedStack(
@@ -95,6 +94,7 @@ class MainScreen extends StatelessWidget {
                       _buildChartTab(context, theme, green, profile),
                       _buildAuditTab(context, theme, green, profile),
                       _buildMarketTab(context, theme, green, profile),
+                      ExercisesTab(profile: profile),
                       _buildProfileTab(context, theme, green, profile),
                     ],
                   ),
@@ -123,6 +123,7 @@ class MainScreen extends StatelessWidget {
         .show_chart_outlined, // вкладка 1: у регулятора — график; у атлета — календарь
     Icons.fact_check_outlined, // Аудит — проверка
     Icons.store_outlined, // Рынок — магазин/торговля
+    Icons.psychology_outlined, // Практики — осознанность
     Icons.person_outline_rounded, // Профиль
   ];
 
@@ -136,6 +137,7 @@ class MainScreen extends StatelessWidget {
       profile.isRegulator ? 'График' : 'Календарь',
       'Аудит',
       'Рынок',
+      'Практики',
       'Профиль',
     ];
     const iconSize = 28.0;
@@ -148,7 +150,7 @@ class MainScreen extends StatelessWidget {
       color: activeColor,
       fontWeight: FontWeight.w600,
     );
-    return List.generate(5, (index) {
+    return List.generate(6, (index) {
       final isActive = selectedIndex == index;
       return Padding(
         padding: const EdgeInsets.only(top: 12),

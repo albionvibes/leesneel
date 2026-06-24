@@ -4,6 +4,7 @@ import '../companion_copy.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
+import 'neil_academy_attention_page.dart';
 import 'regulator_neil_academy_intro_page.dart';
 import 'regulator_neil_academy_pro_page.dart';
 
@@ -132,6 +133,16 @@ class RegulatorNeilAcademyPage extends StatelessWidget {
                   subtitle: '4 слайда',
                   onTap: () => _openProSlides(context),
                 ),
+                const SizedBox(height: 20),
+                _AcademySectionLabel(label: 'Практики'),
+                const SizedBox(height: 10),
+                _AcademyMenuCard(
+                  icon: Icons.psychology_outlined,
+                  iconColor: const Color(0xFFF59E0B),
+                  title: 'Монеты Внимания',
+                  subtitle: 'Крутость · Мечты · Фигня · 5 слайдов',
+                  onTap: () => _openAttentionSlides(context),
+                ),
               ],
             ),
           ),
@@ -153,6 +164,37 @@ class RegulatorNeilAcademyPage extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => RegulatorNeilAcademyProPage(companionId: companionId),
       ),
+    );
+  }
+
+  void _openAttentionSlides(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NeilAcademyAttentionPage(companionId: companionId),
+      ),
+    );
+  }
+}
+
+class _AcademySectionLabel extends StatelessWidget {
+  const _AcademySectionLabel({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(width: 3, height: 14, color: const Color(0xFFF59E0B)),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: Colors.white.withOpacity(0.6),
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+      ],
     );
   }
 }
