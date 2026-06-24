@@ -2,32 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../companion_copy.dart';
 import '../models/safe_dashboard_data.dart';
 import '../providers/safe_provider.dart';
+import '../providers/user_provider.dart';
 import '../widgets/glass_card.dart';
 
 /// Открывает шит настройки Детектора транзакций.
 ///
-/// [existingConfig] — текущие настройки (null = первая активация).
+/// [safeProvider] и [companionIdOverride] передаются из экранов (например,
+/// DetectorDetailScreen), где провайдеры недоступны через context.read.
 Future<void> showDetectorSetupSheet({
   required BuildContext context,
   required AttentionConfig? existingConfig,
+  SafeProvider? safeProvider,
+  String? companionIdOverride,
 }) {
-  // SafeProvider захватывается до открытия модала — внутри нового маршрута
-  // он недоступен через context.read, поэтому передаём экземпляр параметром.
-  final safe = context.read<SafeProvider>();
+  final safe = safeProvider ?? context.read<SafeProvider>();
+  final companionId =
+      companionIdOverride ?? context.read<UserProvider>().profile?.companionId ?? 'neil';
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _DetectorSetupSheet(existingConfig: existingConfig, safe: safe),
+    builder: (_) => _DetectorSetupSheet(
+      existingConfig: existingConfig,
+      safe: safe,
+      companionId: companionId,
+    ),
   );
 }
 
 class _DetectorSetupSheet extends StatefulWidget {
-  const _DetectorSetupSheet({required this.existingConfig, required this.safe});
+  const _DetectorSetupSheet({
+    required this.existingConfig,
+    required this.safe,
+    required this.companionId,
+  });
 
   final AttentionConfig? existingConfig;
+  final String companionId;
   final SafeProvider safe;
 
   @override
@@ -88,22 +102,15 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              Text(
-                isEditing ? 'Настройки Детектора' : 'Активировать Детектор',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
+              const SizedBox(height: 20),
+              // Нил / Нилли — объясняет ценность
+              _SetupCompanionHeader(
+                companionId: widget.companionId,
+                isEditing: isEditing,
+                green: green,
+                theme: theme,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Задай правила — атлет будет распределять 10 монет внимания каждый вечер.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  height: 1.4,
-                ),
-              ),
+              const SizedBox(height: 20),
               const SizedBox(height: 28),
 
               // NC за чекин
@@ -139,7 +146,7 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
                 value: _streakRewardNc,
                 min: 0,
                 max: 500,
-                step: 10,
+                step: 5,
                 onChanged: (v) => setState(() => _streakRewardNc = v),
                 suffix: 'NC',
                 green: green,
@@ -147,7 +154,7 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
               const SizedBox(height: 20),
 
               // Время напоминания
-              _SectionLabel(label: 'Вечернее напоминание'),
+              _SectionLabel(label: 'Во сколько напоминать чемпу заполнить детектор?'),
               const SizedBox(height: 8),
               GlassCard(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -292,6 +299,82 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+// ─── Компаньон-шапка ─────────────────────────────────────────────────────────
+
+class _SetupCompanionHeader extends StatelessWidget {
+  const _SetupCompanionHeader({
+    required this.companionId,
+    required this.isEditing,
+    required this.green,
+    required this.theme,
+  });
+
+  final String companionId;
+  final bool isEditing;
+  final Color green;
+  final ThemeData theme;
+
+  static String _assetPath(String id) =>
+      id == 'nilli' ? 'assets/img/companion_nilli.jpg' : 'assets/img/companion_neil.jpg';
+
+  @override
+  Widget build(BuildContext context) {
+    final name = CompanionCopy.firstName(companionId);
+    const message = 'Мы платим только туда, куда уходит наше внимание. '
+        'Отследите куда вы с чемпом платите своим вниманием: себе или покупаете всякую фигню?';
+
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.asset(
+              _assetPath(companionId),
+              width: 36,
+              height: 36,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: green.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Center(child: Text('🦊', style: TextStyle(fontSize: 18))),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: green,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

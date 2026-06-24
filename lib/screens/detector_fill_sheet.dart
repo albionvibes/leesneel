@@ -10,16 +10,18 @@ import '../providers/user_provider.dart';
 import '../widgets/glass_card.dart';
 
 /// Открывает шит заполнения Детектора транзакций (только для атлета).
+///
+/// [safeProvider] и [companionIdOverride] передаются из контекстов (например,
+/// DetectorDetailScreen), где провайдеры недоступны через context.read.
 Future<void> showDetectorFillSheet({
   required BuildContext context,
   required AttentionConfig config,
+  SafeProvider? safeProvider,
+  String? companionIdOverride,
 }) {
-  // SafeProvider и UserProvider захватываются до открытия модала — внутри
-  // нового маршрута они недоступны через context.read (вне дерева AuthenticatedShell).
-  final safe = context.read<SafeProvider>();
+  final safe = safeProvider ?? context.read<SafeProvider>();
   final companionId =
-      context.read<UserProvider>().profile?.companionId ?? 'neil';
-
+      companionIdOverride ?? context.read<UserProvider>().profile?.companionId ?? 'neil';
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -48,9 +50,10 @@ class _DetectorFillSheet extends StatefulWidget {
 }
 
 class _DetectorFillSheetState extends State<_DetectorFillSheet> {
-  int _awesomeness = 4;
-  int _dreams = 3;
-  int _nonsense = 3;
+  // Старт: все 10 монет в пуле, вёдра пустые
+  int _awesomeness = 0;
+  int _dreams = 0;
+  int _nonsense = 0;
 
   bool _submitting = false;
   int? _earnedNc;
@@ -63,219 +66,202 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final green = theme.colorScheme.primary;
+    final screenHeight = MediaQuery.of(context).size.height;
 
-    final nonsenseTint = _nonsense >= 5
-        ? const Color(0xFFFC4848).withValues(alpha: 0.08)
-        : Colors.transparent;
+    final bgColor = Color.alphaBlend(
+      _nonsense >= 5
+          ? const Color(0xFFFC4848).withValues(alpha: 0.08)
+          : Colors.transparent,
+      const Color(0xFF0F1642),
+    );
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.9,
-      minChildSize: 0.6,
-      maxChildSize: 0.95,
-      builder: (ctx, scrollCtrl) => AnimatedContainer(
+    return Container(
+      height: screenHeight * 0.92,
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         decoration: BoxDecoration(
-          color: Color.alphaBlend(nonsenseTint, const Color(0xFF0F1642)),
+          color: bgColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: _earnedNc != null
-            ? _buildResult(theme, green)
-            : _buildForm(context, theme, green, scrollCtrl),
+            ? _buildResult(context, theme, green)
+            : _buildForm(context, theme, green),
       ),
     );
   }
 
-  // ─── Форма распределения ─────────────────────────────────────────────────
+  // ─── Форма заполнения ─────────────────────────────────────────────────────
 
-  Widget _buildForm(
-    BuildContext context,
-    ThemeData theme,
-    Color green,
-    ScrollController scrollCtrl,
-  ) {
+  Widget _buildForm(BuildContext context, ThemeData theme, Color green) {
     final companionName = CompanionCopy.firstName(widget.companionId);
     final isNilli = widget.companionId == 'nilli';
-    final headerMessage = isNilli
-        ? 'Давай честно — куда ушли твои 10 Монет Внимания сегодня?'
-        : 'Чемп, куда ушли твои 10 Монет Внимания сегодня? Давай честно';
+    final headerMsg = isNilli
+        ? 'Давай честно — куда ушли твои 10 Монет Внимания сегодня? Великие спортсменки знают свои паттерны.'
+        : 'Чемп, куда ушли твои 10 Монет Внимания? Великие предприниматели знают куда уходит внимание — и ты теперь тоже.';
 
-    return SingleChildScrollView(
-      controller: scrollCtrl,
+    return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 32,
+        top: 12,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Ручка
           Center(
             child: Container(
               width: 40,
               height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
-          const SizedBox(height: 20),
 
-          // Лис Нил / Нилли — header
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Лис Нил — header
+          _CompanionHeader(
+            companionId: widget.companionId,
+            companionName: companionName,
+            isNilli: isNilli,
+            message: headerMsg,
+            green: green,
+            theme: theme,
+          ),
+          const SizedBox(height: 14),
+
+          // Пул монет — drag source
+          _CoinPool(remaining: _remaining, theme: theme),
+          const SizedBox(height: 14),
+
+          // Вёдра — drag targets + +/− кнопки
+          Expanded(
+            child: Column(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    isNilli
-                        ? 'assets/img/companion_nilli.jpg'
-                        : 'assets/img/companion_neil.jpg',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) => Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: green.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text('🦊',
-                          style: TextStyle(fontSize: 22),
-                          textAlign: TextAlign.center),
+                // Крутость
+                AnimatedOpacity(
+                  duration: const Duration(milliseconds: 300),
+                  opacity: _nonsense >= 5 ? 0.4 : 1.0,
+                  child: _BucketDragTarget(
+                    canAccept: _remaining > 0,
+                    onCoinDropped: () => setState(() => _awesomeness++),
+                    child: _BucketRow(
+                      emoji: '🏆',
+                      label: 'Магазин крутости',
+                      subtitle: 'Тренировка · Разбор игры · Разговор с тренером',
+                      infoText: 'Всё что делает тебя лучше как спортсмен и человек. '
+                          'Монеты сюда превращаются в навык и результат на поле.',
+                      value: _awesomeness,
+                      color: const Color(0xFF16FF76),
+                      canIncrement: _remaining > 0,
+                      canDecrement: _awesomeness > 0,
+                      onIncrement: () => setState(() => _awesomeness++),
+                      onDecrement: () => setState(() => _awesomeness--),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        companionName,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: green,
-                          fontWeight: FontWeight.w700,
-                        ),
+                const SizedBox(height: 10),
+
+                // Мечты
+                AnimatedOpacity(
+                  duration: const Duration(milliseconds: 300),
+                  opacity: _nonsense >= 5 ? 0.4 : 1.0,
+                  child: _BucketDragTarget(
+                    canAccept: _remaining > 0,
+                    onCoinDropped: () => setState(() => _dreams++),
+                    child: _BucketRow(
+                      emoji: '🌟',
+                      label: 'Магазин мечтаний',
+                      subtitle: 'Учёба · Чтение · Что-то полезное',
+                      infoText: 'Медленная инвестиция в себя: учёба, чтение, планирование. '
+                          'Эффект приходит через месяцы — но именно она отделяет победителей.',
+                      value: _dreams,
+                      color: const Color(0xFF60A5FA),
+                      canIncrement: _remaining > 0,
+                      canDecrement: _dreams > 0,
+                      onIncrement: () => setState(() => _dreams++),
+                      onDecrement: () => setState(() => _dreams--),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Фигня
+                _BucketDragTarget(
+                  canAccept: _remaining > 0,
+                  onCoinDropped: () => setState(() => _nonsense++),
+                  child: _BucketRow(
+                    emoji: '🗑',
+                    label: 'Магазин фигни',
+                    subtitle: 'Соцсети · Стримы · Игры · Безделье',
+                    infoText: 'Монеты Внимания, которые сгорают без следа. '
+                        'Великие Чемпы заходят сюда редко. Докажи что ты в их числе.',
+                    value: _nonsense,
+                    color: _nonsense >= 5
+                        ? const Color(0xFFFC4848)
+                        : Colors.white.withValues(alpha: 0.6),
+                    canIncrement: _remaining > 0,
+                    canDecrement: _nonsense > 0,
+                    onIncrement: () => setState(() => _nonsense++),
+                    onDecrement: () => setState(() => _nonsense--),
+                    warningActive: _nonsense >= 5,
+                  ),
+                ),
+
+                if (_nonsense >= 5) ...[
+                  const SizedBox(height: 10),
+                  _NonsenseWarning(
+                    companionName: CompanionCopy.firstName(widget.companionId),
+                    theme: theme,
+                  ),
+                ],
+
+                const Spacer(),
+
+                // Кнопка «Записать»
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _canSubmit
+                          ? green
+                          : Colors.white.withValues(alpha: 0.1),
+                      foregroundColor: const Color(0xFF080D2A),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        headerMessage,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: _canSubmit ? _submit : null,
+                    child: _submitting
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Color(0xFF080D2A),
+                            ),
+                          )
+                        : Text(
+                            _remaining > 0
+                                ? 'Осталось распределить: $_remaining'
+                                : 'Записать · +${widget.config.dailyNc} NC',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: _canSubmit
+                                  ? const Color(0xFF080D2A)
+                                  : Colors.white.withValues(alpha: 0.35),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Счётчик оставшихся монет
-          _RemainingBudget(remaining: _remaining, total: _total),
-          const SizedBox(height: 20),
-
-          // Крутость — затемняется при фигне >= 5
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 300),
-            opacity: _nonsense >= 5 ? 0.4 : 1.0,
-            child: _BucketCounter(
-              emoji: '🏆',
-              label: 'Магазин крутости',
-              subtitle: 'Тренировка · Разбор игры · Разговор с тренером',
-              value: _awesomeness,
-              color: const Color(0xFF16FF76),
-              canIncrement: _remaining > 0,
-              canDecrement: _awesomeness > 0,
-              onIncrement: () => setState(() => _awesomeness++),
-              onDecrement: () => setState(() => _awesomeness--),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Мечты — затемняется при фигне >= 5
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 300),
-            opacity: _nonsense >= 5 ? 0.4 : 1.0,
-            child: _BucketCounter(
-              emoji: '🌟',
-              label: 'Магазин мечтаний',
-              subtitle: 'Учёба · Чтение · Что-то полезное',
-              value: _dreams,
-              color: const Color(0xFF60A5FA),
-              canIncrement: _remaining > 0,
-              canDecrement: _dreams > 0,
-              onIncrement: () => setState(() => _dreams++),
-              onDecrement: () => setState(() => _dreams--),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Фигня
-          _BucketCounter(
-            emoji: '🗑',
-            label: 'Магазин фигни',
-            subtitle: 'Соцсети · Стримы · Игры · Безделье',
-            value: _nonsense,
-            color: _nonsense >= 5
-                ? const Color(0xFFFC4848)
-                : Colors.white.withValues(alpha: 0.6),
-            canIncrement: _remaining > 0,
-            canDecrement: _nonsense > 0,
-            onIncrement: () => setState(() => _nonsense++),
-            onDecrement: () => setState(() => _nonsense--),
-            warningActive: _nonsense >= 5,
-          ),
-
-          if (_nonsense >= 5) ...[
-            const SizedBox(height: 14),
-            _NonsenseWarning(companionName: companionName),
-          ],
-
-          const SizedBox(height: 32),
-
-          // Кнопка: записать
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    _canSubmit ? green : Colors.white.withValues(alpha: 0.1),
-                foregroundColor: const Color(0xFF080D2A),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              onPressed: _canSubmit ? _submit : null,
-              child: _submitting
-                  ? SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: const Color(0xFF080D2A),
-                      ),
-                    )
-                  : Text(
-                      _total < 10
-                          ? 'Осталось распределить: $_remaining'
-                          : 'Записать · +${widget.config.dailyNc} NC',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: _canSubmit
-                            ? const Color(0xFF080D2A)
-                            : Colors.white.withValues(alpha: 0.35),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
             ),
           ),
         ],
@@ -285,7 +271,7 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
 
   // ─── Экран результата ─────────────────────────────────────────────────────
 
-  Widget _buildResult(ThemeData theme, Color green) {
+  Widget _buildResult(BuildContext context, ThemeData theme, Color green) {
     final earned = _earnedNc!;
     final streak = widget.safe.currentAttentionStreak();
     final config = widget.config;
@@ -293,7 +279,7 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
     final companionName = CompanionCopy.firstName(widget.companionId);
     final isNilli = widget.companionId == 'nilli';
 
-    final neilMessage = isNilli
+    final neilMsg = isNilli
         ? 'Честно посмотрела на себя — это уже сила. +$earned NC. 🔥 День $streak из ${config.streakLength}'
         : 'Честно посмотрел на себя — это уже сила. +$earned NC. 🔥 День $streak из ${config.streakLength}';
 
@@ -301,9 +287,6 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         children: [
-          const SizedBox(height: 16),
-
-          // Иконка итога
           Icon(
             isStreakComplete
                 ? Icons.emoji_events_rounded
@@ -311,16 +294,18 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
             size: 56,
             color: green,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
-            isStreakComplete ? 'Стрик ${config.streakLength} дней!' : 'Чекин записан',
+            isStreakComplete
+                ? 'Стрик ${config.streakLength} дней!'
+                : 'Чекин записан',
             style: theme.textTheme.headlineMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w700,
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
           // Круговая диаграмма
           SizedBox(
@@ -334,28 +319,29 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           // Легенда
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _PieLegendItem(
-                  color: const Color(0xFF16FF76),
-                  label: 'Крутость',
-                  value: _awesomeness),
-              const SizedBox(width: 16),
+                color: const Color(0xFF16FF76),
+                label: 'Крутость',
+                value: _awesomeness,
+              ),
+              const SizedBox(width: 20),
               _PieLegendItem(
-                  color: const Color(0xFF60A5FA),
-                  label: 'Мечты',
-                  value: _dreams),
-              const SizedBox(width: 16),
+                color: const Color(0xFF60A5FA),
+                label: 'Мечты',
+                value: _dreams,
+              ),
+              const SizedBox(width: 20),
               _PieLegendItem(
-                  color: _nonsense >= 5
-                      ? const Color(0xFFFC4848)
-                      : Colors.white.withValues(alpha: 0.4),
-                  label: 'Фигня',
-                  value: _nonsense),
+                color: const Color(0xFFFC4848),
+                label: 'Фигня',
+                value: _nonsense,
+              ),
             ],
           ),
           const SizedBox(height: 24),
@@ -366,7 +352,7 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('🦊', style: const TextStyle(fontSize: 24)),
+                const Text('🦊', style: TextStyle(fontSize: 24)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -383,7 +369,7 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
                       Text(
                         isStreakComplete
                             ? '${config.streakLength} дней осознанности подряд! Бонус +${config.streakRewardNc} NC. Реальный Тигр в деле 🔥'
-                            : neilMessage,
+                            : neilMsg,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white.withValues(alpha: 0.85),
                           height: 1.45,
@@ -423,7 +409,7 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
     );
   }
 
-  // ─── Логика сабмита ───────────────────────────────────────────────────────
+  // ─── Сабмит ───────────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
     if (_total != 10) return;
@@ -436,58 +422,205 @@ class _DetectorFillSheetState extends State<_DetectorFillSheet> {
         companionId: widget.companionId,
       );
       if (!mounted) return;
-      setState(() {
-        _earnedNc = earned ?? widget.config.dailyNc;
-      });
+      setState(() => _earnedNc = earned ?? widget.config.dailyNc);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 }
 
-// ─── Вспомогательные виджеты ────────────────────────────────────────────────
+// ─── Пул монет ────────────────────────────────────────────────────────────────
 
-class _RemainingBudget extends StatelessWidget {
-  const _RemainingBudget({required this.remaining, required this.total});
+class _CoinPool extends StatelessWidget {
+  const _CoinPool({required this.remaining, required this.theme});
 
   final int remaining;
-  final int total;
+  final ThemeData theme;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final green = theme.colorScheme.primary;
-    final isDone = remaining == 0;
-
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Icon(
-            isDone
-                ? Icons.check_circle_rounded
-                : Icons.generating_tokens_rounded,
-            color: isDone ? green : Colors.white.withValues(alpha: 0.5),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Text(
-            isDone
-                ? 'Все 10 монет распределены'
-                : 'Осталось распределить: $remaining из 10',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isDone ? green : Colors.white.withValues(alpha: 0.7),
-              fontWeight: isDone ? FontWeight.w600 : FontWeight.w400,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              remaining == 0
+                  ? Icons.check_circle_rounded
+                  : Icons.generating_tokens_rounded,
+              size: 16,
+              color: remaining == 0
+                  ? theme.colorScheme.primary
+                  : Colors.white.withValues(alpha: 0.5),
             ),
+            const SizedBox(width: 6),
+            Text(
+              remaining == 0
+                  ? 'Все 10 монет распределены'
+                  : 'Перетащи $remaining монет${_coinsLabel(remaining)} в ведра',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: remaining == 0
+                    ? theme.colorScheme.primary
+                    : Colors.white.withValues(alpha: 0.6),
+                fontWeight:
+                    remaining == 0 ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        if (remaining > 0) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: List.generate(remaining, (i) => const _DraggableCoin()),
           ),
         ],
+      ],
+    );
+  }
+
+  static String _coinsLabel(int n) {
+    if (n == 1) return 'у';
+    if (n >= 2 && n <= 4) return 'ы';
+    return '';
+  }
+}
+
+// ─── Одна перетаскиваемая монета ─────────────────────────────────────────────
+
+class _DraggableCoin extends StatelessWidget {
+  const _DraggableCoin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Draggable<_CoinData>(
+      data: const _CoinData(),
+      feedback: Material(
+        color: Colors.transparent,
+        child: _CoinFace(size: 44, dragging: true),
+      ),
+      childWhenDragging: _CoinFace(
+        size: 38,
+        dragging: false,
+        opacity: 0.25,
+      ),
+      child: _CoinFace(size: 38, dragging: false),
+    );
+  }
+}
+
+class _CoinData {
+  const _CoinData();
+}
+
+class _CoinFace extends StatelessWidget {
+  const _CoinFace({
+    required this.size,
+    required this.dragging,
+    this.opacity = 1.0,
+  });
+
+  final double size;
+  final bool dragging;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: opacity,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          gradient: const RadialGradient(
+            colors: [Color(0xFFFFE066), Color(0xFFF59E0B)],
+            center: Alignment(-0.3, -0.3),
+          ),
+          shape: BoxShape.circle,
+          boxShadow: dragging
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                    blurRadius: 14,
+                    spreadRadius: 2,
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
+                    blurRadius: 4,
+                  ),
+                ],
+        ),
+        child: Center(
+          child: Text(
+            '🪙',
+            style: TextStyle(fontSize: size * 0.48),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _BucketCounter extends StatelessWidget {
-  const _BucketCounter({
+// ─── DragTarget-обёртка для ведра ─────────────────────────────────────────────
+
+class _BucketDragTarget extends StatelessWidget {
+  const _BucketDragTarget({
+    required this.canAccept,
+    required this.onCoinDropped,
+    required this.child,
+  });
+
+  final bool canAccept;
+  final VoidCallback onCoinDropped;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<_CoinData>(
+      onWillAcceptWithDetails: (_) => canAccept,
+      onAcceptWithDetails: (_) => onCoinDropped(),
+      builder: (ctx, candidates, rejected) {
+        final isHovered = candidates.isNotEmpty && canAccept;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: isHovered
+                ? Border.all(
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.7),
+                    width: 2,
+                  )
+                : null,
+            boxShadow: isHovered
+                ? [
+                    BoxShadow(
+                      color: Theme.of(ctx)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15),
+                      blurRadius: 16,
+                      spreadRadius: 2,
+                    ),
+                  ]
+                : null,
+          ),
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+// ─── Строка ведра (+/− + счётчик) ─────────────────────────────────────────────
+
+class _BucketRow extends StatelessWidget {
+  const _BucketRow({
     required this.emoji,
     required this.label,
     required this.subtitle,
@@ -497,12 +630,14 @@ class _BucketCounter extends StatelessWidget {
     required this.canDecrement,
     required this.onIncrement,
     required this.onDecrement,
+    this.infoText,
     this.warningActive = false,
   });
 
   final String emoji;
   final String label;
   final String subtitle;
+  final String? infoText;
   final int value;
   final Color color;
   final bool canIncrement;
@@ -511,59 +646,115 @@ class _BucketCounter extends StatelessWidget {
   final VoidCallback onDecrement;
   final bool warningActive;
 
+  void _showInfo(BuildContext context) {
+    final theme = Theme.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0D1016),
+        title: Row(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 20)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          infoText!,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: Colors.white.withValues(alpha: 0.85),
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('Понял', style: TextStyle(color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
     return GlassCard(
       border: warningActive
           ? Border.all(color: const Color(0xFFFC4848).withValues(alpha: 0.4))
           : null,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 24)),
-          const SizedBox(width: 12),
+          Text(emoji, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (infoText != null)
+                      GestureDetector(
+                        onTap: () => _showInfo(context),
+                        child: Icon(
+                          Icons.info_outline_rounded,
+                          size: 15,
+                          color: Colors.white.withValues(alpha: 0.3),
+                        ),
+                      ),
+                  ],
                 ),
                 Text(
                   subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.45),
+                    color: Colors.white.withValues(alpha: 0.4),
+                    fontSize: 11,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Row(
             children: [
-              _CounterBtn(
+              _SmallBtn(
                 icon: Icons.remove_rounded,
                 onTap: canDecrement ? onDecrement : null,
                 color: color,
               ),
               SizedBox(
-                width: 40,
+                width: 36,
                 child: Center(
                   child: Text(
                     '$value',
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    style: theme.textTheme.titleMedium?.copyWith(
                       color: color,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-              _CounterBtn(
+              _SmallBtn(
                 icon: Icons.add_rounded,
                 onTap: canIncrement ? onIncrement : null,
                 color: color,
@@ -576,12 +767,8 @@ class _BucketCounter extends StatelessWidget {
   }
 }
 
-class _CounterBtn extends StatelessWidget {
-  const _CounterBtn({
-    required this.icon,
-    required this.onTap,
-    required this.color,
-  });
+class _SmallBtn extends StatelessWidget {
+  const _SmallBtn({required this.icon, required this.onTap, required this.color});
 
   final IconData icon;
   final VoidCallback? onTap;
@@ -593,33 +780,37 @@ class _CounterBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 32,
-        height: 32,
+        width: 28,
+        height: 28,
         decoration: BoxDecoration(
-          color: enabled ? color.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color:
+              enabled ? color.withValues(alpha: 0.15) : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
         ),
         child: Icon(
           icon,
-          color: enabled ? color : Colors.white.withValues(alpha: 0.2),
-          size: 18,
+          color:
+              enabled ? color : Colors.white.withValues(alpha: 0.15),
+          size: 16,
         ),
       ),
     );
   }
 }
 
+// ─── Предупреждение о фигне ────────────────────────────────────────────────────
+
 class _NonsenseWarning extends StatelessWidget {
-  const _NonsenseWarning({required this.companionName});
+  const _NonsenseWarning({required this.companionName, required this.theme});
 
   final String companionName;
+  final ThemeData theme;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: const Color(0xFFFC4848).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
@@ -630,7 +821,7 @@ class _NonsenseWarning extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('🦊', style: TextStyle(fontSize: 18)),
+          const Text('🦊', style: TextStyle(fontSize: 16)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -646,6 +837,85 @@ class _NonsenseWarning extends StatelessWidget {
     );
   }
 }
+
+// ─── Шапка Лиса Нила ──────────────────────────────────────────────────────────
+
+class _CompanionHeader extends StatelessWidget {
+  const _CompanionHeader({
+    required this.companionId,
+    required this.companionName,
+    required this.isNilli,
+    required this.message,
+    required this.green,
+    required this.theme,
+  });
+
+  final String companionId;
+  final String companionName;
+  final bool isNilli;
+  final String message;
+  final Color green;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.asset(
+              isNilli
+                  ? 'assets/img/companion_nilli.jpg'
+                  : 'assets/img/companion_neil.jpg',
+              width: 36,
+              height: 36,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: green.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Center(
+                  child: Text('🦊', style: TextStyle(fontSize: 18)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  companionName,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: green,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Легенда пирога ────────────────────────────────────────────────────────────
 
 class _PieLegendItem extends StatelessWidget {
   const _PieLegendItem({
@@ -667,8 +937,8 @@ class _PieLegendItem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 10,
-              height: 10,
+              width: 9,
+              height: 9,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
             const SizedBox(width: 5),
@@ -693,6 +963,8 @@ class _PieLegendItem extends StatelessWidget {
   }
 }
 
+// ─── CustomPainter: donut pie ─────────────────────────────────────────────────
+
 class _AttentionPiePainter extends CustomPainter {
   const _AttentionPiePainter({
     required this.awesomeness,
@@ -707,15 +979,14 @@ class _AttentionPiePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 8;
+    final radius = math.min(size.width, size.height) / 2 - 6;
     final total = (awesomeness + dreams + nonsense).toDouble();
     if (total == 0) return;
 
     final sectors = [
       (awesomeness / total, const Color(0xFF16FF76)),
       (dreams / total, const Color(0xFF60A5FA)),
-      (nonsense / total,
-          nonsense >= 5 ? const Color(0xFFFC4848) : const Color(0x66FFFFFF)),
+      (nonsense / total, const Color(0xFFFC4848)),
     ];
 
     double startAngle = -math.pi / 2;
@@ -731,7 +1002,6 @@ class _AttentionPiePainter extends CustomPainter {
           ..color = color
           ..style = PaintingStyle.fill,
       );
-      // Разделитель между секторами
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         startAngle,
@@ -745,10 +1015,10 @@ class _AttentionPiePainter extends CustomPainter {
       startAngle += sweep;
     }
 
-    // Внутренний круг (donut-эффект)
+    // Donut hole
     canvas.drawCircle(
       center,
-      radius * 0.55,
+      radius * 0.52,
       Paint()..color = const Color(0xFF0F1642),
     );
   }
