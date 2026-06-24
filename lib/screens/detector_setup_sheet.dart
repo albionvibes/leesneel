@@ -13,18 +13,22 @@ Future<void> showDetectorSetupSheet({
   required BuildContext context,
   required AttentionConfig? existingConfig,
 }) {
+  // SafeProvider захватывается до открытия модала — внутри нового маршрута
+  // он недоступен через context.read, поэтому передаём экземпляр параметром.
+  final safe = context.read<SafeProvider>();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _DetectorSetupSheet(existingConfig: existingConfig),
+    builder: (_) => _DetectorSetupSheet(existingConfig: existingConfig, safe: safe),
   );
 }
 
 class _DetectorSetupSheet extends StatefulWidget {
-  const _DetectorSetupSheet({required this.existingConfig});
+  const _DetectorSetupSheet({required this.existingConfig, required this.safe});
 
   final AttentionConfig? existingConfig;
+  final SafeProvider safe;
 
   @override
   State<_DetectorSetupSheet> createState() => _DetectorSetupSheetState();
@@ -273,7 +277,7 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
         streakRewardNc: _streakRewardNc,
         notificationHour: _notifHour,
       );
-      await context.read<SafeProvider>().activateDetector(config);
+      await widget.safe.activateDetector(config);
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -283,7 +287,7 @@ class _DetectorSetupSheetState extends State<_DetectorSetupSheet> {
   Future<void> _deactivate() async {
     setState(() => _saving = true);
     try {
-      await context.read<SafeProvider>().deactivateDetector();
+      await widget.safe.deactivateDetector();
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
