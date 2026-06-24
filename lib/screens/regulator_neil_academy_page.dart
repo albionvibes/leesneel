@@ -140,7 +140,7 @@ class RegulatorNeilAcademyPage extends StatelessWidget {
                   icon: Icons.psychology_outlined,
                   iconColor: const Color(0xFFF59E0B),
                   title: 'Монеты Внимания',
-                  subtitle: 'Крутость · Мечты · Фигня · 4 слайда',
+                  subtitle: 'Крутость · Мечты · Фигня · 5 слайдов',
                   onTap: () => _openAttentionSlides(context),
                 ),
               ],
