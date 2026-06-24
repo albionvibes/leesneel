@@ -1335,6 +1335,138 @@ class SafeProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  // ─── Детектор транзакций ──────────────────────────────────────────────────
+
+  /// Родитель: активировать Детектор и сохранить настройки.
+  Future<void> activateDetector(AttentionConfig config) async {
+    _data = _data.copyWith(attentionConfig: config);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+  }
+
+  /// Родитель: деактивировать Детектор (история записей сохраняется).
+  Future<void> deactivateDetector() async {
+    if (_data.attentionConfig == null) return;
+    _data = _data.copyWith(attentionConfig: null);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+  }
+
+  /// Родитель: обновить настройки активного Детектора.
+  Future<void> updateDetectorConfig(AttentionConfig config) async {
+    _data = _data.copyWith(attentionConfig: config);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+  }
+
+  /// Атлет: зафиксировать транзакции внимания за сегодня.
+  ///
+  /// Сумма [awesomeness] + [dreams] + [nonsense] должна равняться 10.
+  /// Возвращает начисленные NC (ежедневный + бонус за стрик, если выполнен),
+  /// или null если Детектор не активен или чекин на сегодня уже есть.
+  Future<int?> submitAttentionEntry({
+    required int awesomeness,
+    required int dreams,
+    required int nonsense,
+    required String companionId,
+  }) async {
+    assert(awesomeness + dreams + nonsense == 10,
+        'Детектор: сумма монет должна равняться 10');
+
+    final config = _data.attentionConfig;
+    if (config == null) return null;
+
+    final todayIso = _isoDate(_dateOnly(DateTime.now()));
+    final alreadySubmitted =
+        _data.attentionEntries.any((e) => e.dateIso == todayIso);
+    if (alreadySubmitted) return null;
+
+    final entry = AttentionEntry(
+      awesomenessCoins: awesomeness,
+      dreamsCoins: dreams,
+      nonsenseCoins: nonsense,
+      dateIso: todayIso,
+      createdAtIso: DateTime.now().toIso8601String(),
+    );
+
+    final nextEntries = [entry, ..._data.attentionEntries];
+    final newStreak = _computeAttentionStreak(nextEntries, todayIso);
+    final streakComplete =
+        newStreak > 0 && newStreak % config.streakLength == 0;
+
+    int earned = config.dailyNc;
+    if (streakComplete) earned += config.streakRewardNc;
+
+    // Ключ стрика для дедупликации push-уведомления.
+    List<String> nextStreakKeys = _data.attentionStreakNotifiedKeys;
+    if (streakComplete) {
+      final streakKey = '${todayIso}_s$newStreak';
+      if (!nextStreakKeys.contains(streakKey)) {
+        nextStreakKeys = [...nextStreakKeys, streakKey];
+      }
+    }
+
+    _data = _data.copyWith(
+      attentionEntries: nextEntries,
+      balanceNc: _data.balanceNc + earned,
+      attentionStreakNotifiedKeys: nextStreakKeys,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return earned;
+  }
+
+  /// Родитель: добавить или обновить комментарий к записи за [dateIso].
+  Future<bool> addAttentionParentComment(String dateIso, String comment) async {
+    final trimmed = comment.trim();
+    if (trimmed.isEmpty) return false;
+    final entries = _data.attentionEntries.toList();
+    final idx = entries.indexWhere((e) => e.dateIso == dateIso);
+    if (idx < 0) return false;
+    final old = entries[idx];
+    entries[idx] = AttentionEntry(
+      awesomenessCoins: old.awesomenessCoins,
+      dreamsCoins: old.dreamsCoins,
+      nonsenseCoins: old.nonsenseCoins,
+      dateIso: old.dateIso,
+      createdAtIso: old.createdAtIso,
+      parentComment: trimmed,
+    );
+    _data = _data.copyWith(attentionEntries: entries);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return true;
+  }
+
+  /// Текущий стрик атлета по Детектору (количество дней подряд до сегодня включительно).
+  int currentAttentionStreak() {
+    final todayIso = _isoDate(_dateOnly(DateTime.now()));
+    return _computeAttentionStreak(_data.attentionEntries, todayIso);
+  }
+
+  static int _computeAttentionStreak(
+    List<AttentionEntry> entries,
+    String todayIso,
+  ) {
+    if (entries.isEmpty) return 0;
+    final entryDates = entries.map((e) => e.dateIso).toSet();
+    final parsed = _parseIsoDate(todayIso);
+    if (parsed == null) return 0;
+    int streak = 0;
+    var checkDate = parsed;
+    while (true) {
+      if (!entryDates.contains(_isoDate(checkDate))) break;
+      streak++;
+      checkDate = checkDate.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
   void _appendAuditHistoryEntry({
     required SafeScheduleEvent event,
     required int dayIndex,

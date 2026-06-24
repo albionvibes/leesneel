@@ -223,4 +223,27 @@ class CompanionNotificationCopy {
     return 'Монеты уже работают на твою цель. '
         'Проверь рынок и следующий шаг к награде. — Нил';
   }
+
+  /// Вечернее напоминание заполнить Детектор транзакций (сценарий 14).
+  static String detectorReminderBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Пора фиксировать день! Куда ушли твои 10 монеток внимания? — Нилли 💖';
+    }
+    return 'Вечерний чекин, Чемп! Распредели 10 монет внимания — '
+        'за день многое случилось. — Нил 💪';
+  }
+
+  /// Стрик Детектора выполнен — push чемпиону с поздравлением (сценарий 15).
+  static String detectorStreakCompleteBody({
+    required String companionId,
+    required int streakDays,
+    required int bonusNc,
+  }) {
+    if (companionId == 'nilli') {
+      return '$streakDays дней осознанности подряд! Бонус +$bonusNc NC. '
+          'Ты — Капитальная Красавчик 🌸 — Нилли';
+    }
+    return '$streakDays дней Детектора подряд — стрик! Бонус +$bonusNc NC на сейф. '
+        'Реальный Тигр в деле 🔥 — Нил';
+  }
 }
