@@ -22,6 +22,13 @@ import '../notifications/market_goal_reminder_scheduler.dart';
 import '../notifications/pro_threshold_scheduler.dart';
 import '../notifications/streak_risk_scheduler.dart';
 import '../notifications/yesterday_completion_stats.dart';
+import '../notifications/kpi_activated_scheduler.dart';
+import '../notifications/kpi_streak_reward_scheduler.dart';
+import '../notifications/kpi_margin_call_scheduler.dart';
+import '../notifications/kpi_goal_change_proposal_scheduler.dart';
+import '../notifications/kpi_goal_accepted_scheduler.dart';
+import '../notifications/kpi_parent_comment_scheduler.dart';
+import '../models/kpi_models.dart';
 import '../repositories/safe_repository.dart';
 
 /// Данные вкладки «Сейф». Загружаются при старте; обновляются при действиях пользователя.
@@ -681,6 +688,295 @@ class SafeProvider with ChangeNotifier {
     await _repository.save(_data);
     notifyListeners();
     _notifyMeaningfulAction();
+  }
+
+  // ─── KPI-Дневник ────────────────────────────────────────────────────────────
+
+  /// Активирует KPI-Дневник: сохраняет навыки + цели, отправляет push атлету.
+  Future<void> activateKpiDiary({
+    required List<KpiSkill> skills,
+    required List<KpiGoal> goals,
+    required String athleteName,
+    required String athleteCompanionId,
+  }) async {
+    final now = DateTime.now();
+    final nextSkills = [..._data.kpiSkills, ...skills];
+    final nextGoals = [..._data.kpiGoals, ...goals];
+    final nextStreaks = [..._data.kpiStreaks];
+    for (final skill in skills) {
+      if (!nextStreaks.any((s) => s.skillId == skill.id)) {
+        nextStreaks.add(KpiStreak(skillId: skill.id, lastUpdatedAt: now));
+      }
+    }
+    _data = _data.copyWith(
+      kpiSkills: nextSkills,
+      kpiGoals: nextGoals,
+      kpiStreaks: nextStreaks,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+
+    for (final i in List.generate(skills.length, (i) => i)) {
+      final skill = skills[i];
+      final goal = goals[i];
+      await KpiActivatedScheduler.showNow(
+        companionId: athleteCompanionId,
+        parentName: athleteName,
+        skillName: skill.name,
+        targetValue: goal.targetValue,
+        unit: skill.unit,
+        streakLength: goal.streakLength,
+        rewardNc: goal.streakRewardNc,
+      );
+    }
+  }
+
+  /// Активные навыки KPI (максимум 2).
+  List<KpiSkill> get activeKpiSkills => _data.kpiSkills;
+
+  /// Активная цель для данного навыка.
+  KpiGoal? activeKpiGoalFor(String skillId) => _data.kpiGoals
+      .where((g) => g.skillId == skillId && g.isActive)
+      .firstOrNull;
+
+  /// Текущий стрик для данного навыка.
+  KpiStreak? kpiStreakFor(String skillId) =>
+      _data.kpiStreaks.where((s) => s.skillId == skillId).firstOrNull;
+
+  /// Записывает результат тренировки по навыку.
+  ///
+  /// Возвращает количество начисленных NC (0 если стрик не завершён).
+  Future<int> saveKpiEntry({
+    required String skillId,
+    required double value,
+    String? contributionId,
+    required String companionId,
+  }) async {
+    final goal = activeKpiGoalFor(skillId);
+    if (goal == null) return 0;
+    final skill = _data.kpiSkills.firstWhere((s) => s.id == skillId);
+
+    final achievedGoal = skill.isDescending
+        ? value <= goal.targetValue
+        : value >= goal.targetValue;
+
+    final now = DateTime.now();
+    final entry = KpiEntry(
+      id: '${skillId}_${now.millisecondsSinceEpoch}',
+      skillId: skillId,
+      contributionId: contributionId,
+      value: value,
+      achievedGoal: achievedGoal,
+      createdAt: now,
+    );
+
+    final streaks = [..._data.kpiStreaks];
+    final streakIdx = streaks.indexWhere((s) => s.skillId == skillId);
+    var currentStreak = streakIdx >= 0
+        ? streaks[streakIdx]
+        : KpiStreak(skillId: skillId, lastUpdatedAt: now);
+
+    int awardedNc = 0;
+
+    if (achievedGoal) {
+      final newCount = currentStreak.currentCount + 1;
+      if (newCount >= goal.streakLength) {
+        awardedNc = goal.streakRewardNc;
+        currentStreak = currentStreak.copyWith(currentCount: 0, lastUpdatedAt: now);
+      } else {
+        currentStreak = currentStreak.copyWith(currentCount: newCount, lastUpdatedAt: now);
+      }
+    } else {
+      currentStreak = currentStreak.copyWith(currentCount: 0, lastUpdatedAt: now);
+    }
+
+    if (streakIdx >= 0) {
+      streaks[streakIdx] = currentStreak;
+    } else {
+      streaks.add(currentStreak);
+    }
+
+    final nextSkipCounters = Map<String, int>.from(_data.kpiSkipCounters)
+      ..[skillId] = 0;
+
+    var nextData = _data.copyWith(
+      kpiEntries: [..._data.kpiEntries, entry],
+      kpiStreaks: streaks,
+      kpiSkipCounters: nextSkipCounters,
+      balanceNc: _data.balanceNc + awardedNc,
+    );
+
+    if (awardedNc > 0) {
+      final key = '${skillId}_${now.toIso8601String()}';
+      if (!nextData.kpiStreakRewardNotifiedKeys.contains(key)) {
+        nextData = nextData.copyWith(
+          kpiStreakRewardNotifiedKeys: [
+            ...nextData.kpiStreakRewardNotifiedKeys,
+            key,
+          ],
+        );
+        await KpiStreakRewardScheduler.showNow(
+          companionId: companionId,
+          streakLength: goal.streakLength,
+          rewardNc: awardedNc,
+        );
+      }
+    }
+
+    _data = nextData;
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return awardedNc;
+  }
+
+  /// Пропустить KPI-запись для навыка.
+  ///
+  /// Возвращает true если сработал Margin Call (3 пропуска подряд).
+  Future<bool> skipKpiEntry({
+    required String skillId,
+    required String companionId,
+  }) async {
+    final counters = Map<String, int>.from(_data.kpiSkipCounters);
+    final prev = counters[skillId] ?? 0;
+    final next = prev + 1;
+    counters[skillId] = next;
+
+    _data = _data.copyWith(kpiSkipCounters: counters);
+    await _repository.save(_data);
+    notifyListeners();
+
+    if (next >= 3) {
+      counters[skillId] = 0;
+      _data = _data.copyWith(kpiSkipCounters: counters);
+      await _repository.save(_data);
+      notifyListeners();
+      await KpiMarginCallScheduler.showNow(companionId: companionId);
+      return true;
+    }
+    return false;
+  }
+
+  /// Предложить смену цели KPI.
+  Future<void> proposeKpiGoalChange({
+    required String skillId,
+    required double newTargetValue,
+    required String proposedBy,
+    required String proposerName,
+    required String otherCompanionId,
+    required String unit,
+  }) async {
+    final currentGoal = activeKpiGoalFor(skillId);
+    if (currentGoal == null) return;
+
+    final request = KpiGoalChangeRequest(
+      id: '${skillId}_${DateTime.now().millisecondsSinceEpoch}',
+      skillId: skillId,
+      proposedBy: proposedBy,
+      oldTargetValue: currentGoal.targetValue,
+      newTargetValue: newTargetValue,
+      createdAt: DateTime.now(),
+    );
+
+    _data = _data.copyWith(
+      kpiGoalChangeRequests: [..._data.kpiGoalChangeRequests, request],
+    );
+    await _repository.save(_data);
+    notifyListeners();
+
+    await KpiGoalChangeProposalScheduler.showNow(
+      companionId: otherCompanionId,
+      proposerName: proposerName,
+      oldTarget: currentGoal.targetValue,
+      newTarget: newTargetValue,
+      unit: unit,
+    );
+  }
+
+  /// Принять запрос смены цели KPI.
+  Future<void> acceptKpiGoalChange({
+    required String requestId,
+    required String companionId,
+    required String unit,
+  }) async {
+    final requests = [..._data.kpiGoalChangeRequests];
+    final idx = requests.indexWhere((r) => r.id == requestId);
+    if (idx < 0) return;
+
+    final request = requests[idx];
+    requests[idx] = request.copyWith(status: KpiGoalChangeStatus.accepted);
+
+    final goals = _data.kpiGoals.map((g) {
+      if (g.skillId == request.skillId && g.isActive) {
+        return g.copyWith(status: KpiGoalStatus.archived);
+      }
+      return g;
+    }).toList();
+
+    final oldGoal = _data.kpiGoals.firstWhere(
+      (g) => g.skillId == request.skillId && g.isActive,
+    );
+    final newGoal = KpiGoal(
+      id: '${request.skillId}_${DateTime.now().millisecondsSinceEpoch}',
+      skillId: request.skillId,
+      targetValue: request.newTargetValue,
+      streakLength: oldGoal.streakLength,
+      streakRewardNc: oldGoal.streakRewardNc,
+      createdAt: DateTime.now(),
+    );
+    goals.add(newGoal);
+
+    final streaks = _data.kpiStreaks.map((s) {
+      if (s.skillId == request.skillId) {
+        return s.copyWith(currentCount: 0, lastUpdatedAt: DateTime.now());
+      }
+      return s;
+    }).toList();
+
+    _data = _data.copyWith(
+      kpiGoals: goals,
+      kpiStreaks: streaks,
+      kpiGoalChangeRequests: requests,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+
+    await KpiGoalAcceptedScheduler.showNow(
+      companionId: companionId,
+      newTarget: request.newTargetValue,
+      unit: unit,
+    );
+  }
+
+  /// Отклонить запрос смены цели KPI.
+  Future<void> rejectKpiGoalChange({required String requestId}) async {
+    final requests = [..._data.kpiGoalChangeRequests];
+    final idx = requests.indexWhere((r) => r.id == requestId);
+    if (idx < 0) return;
+    requests[idx] = requests[idx].copyWith(status: KpiGoalChangeStatus.rejected);
+    _data = _data.copyWith(kpiGoalChangeRequests: requests);
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Добавить или обновить комментарий родителя к записи KPI.
+  Future<void> addKpiParentComment({
+    required String entryId,
+    required String comment,
+    required String athleteCompanionId,
+  }) async {
+    final entries = _data.kpiEntries.map((e) {
+      if (e.id == entryId) return e.copyWith(parentComment: comment.trim());
+      return e;
+    }).toList();
+    _data = _data.copyWith(kpiEntries: entries);
+    await _repository.save(_data);
+    notifyListeners();
+
+    if (comment.trim().isNotEmpty) {
+      await KpiParentCommentScheduler.showNow(companionId: athleteCompanionId);
+    }
   }
 
   /// Полный сброс сейфа до дефолтных значений (NC, контракты, расписание, фото).
