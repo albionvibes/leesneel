@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Push регулятору о новом вкладе в очереди аудита («нужно решение», сценарий 5).
@@ -24,6 +25,7 @@ class NewAuditReminderScheduler {
       title: CompanionNotificationCopy.scheduleReminderTitle(companionId),
       body: CompanionNotificationCopy.newAuditBody(companionId: companionId),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.audit,
     );
   }
 
@@ -45,6 +47,7 @@ class NewAuditReminderScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.audit,
     );
   }
 }

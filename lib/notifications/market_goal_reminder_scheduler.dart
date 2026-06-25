@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Тихое напоминание: накопления есть, но давно нет действий на рынке (сценарий 13).
@@ -38,6 +39,7 @@ class MarketGoalReminderScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.market,
     );
   }
 
@@ -70,6 +72,7 @@ class MarketGoalReminderScheduler {
         scheduledDate: notifyAt,
         notificationDetails: service.scheduleReminderDetails(),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationDeepLink.market,
       );
     } catch (e, st) {
       debugPrint('MarketGoalReminderScheduler: sync failed: $e\n$st');
@@ -89,6 +92,7 @@ class MarketGoalReminderScheduler {
         companionId: companionId,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.market,
     );
   }
 

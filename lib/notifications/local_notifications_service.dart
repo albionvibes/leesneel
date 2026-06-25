@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'notification_ids.dart';
+import 'notification_tap_controller.dart';
 
 /// Инициализация [FlutterLocalNotificationsPlugin] и часового пояса.
 class LocalNotificationsService {
@@ -51,7 +52,10 @@ class LocalNotificationsService {
       macOS: darwinInit,
     );
 
-    await _plugin.initialize(settings: initSettings);
+    await _plugin.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: _onDidReceiveNotificationResponse,
+    );
 
     if (Platform.isAndroid) {
       final android =
@@ -68,6 +72,23 @@ class LocalNotificationsService {
     }
 
     _initialized = true;
+  }
+
+  /// Cold start: приложение открыто тапом по уведомлению.
+  Future<void> captureLaunchNotificationTap() async {
+    if (!_initialized) return;
+
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return;
+
+    final response = details.notificationResponse;
+    if (response == null) return;
+
+    NotificationTapController.instance.recordResponse(response);
+  }
+
+  void _onDidReceiveNotificationResponse(NotificationResponse response) {
+    NotificationTapController.instance.recordResponse(response);
   }
 
   Future<bool> requestPermissions() async {

@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../providers/bottom_nav_provider.dart';
 import '../providers/family_provider.dart';
+import '../providers/notification_navigation_provider.dart';
 import '../providers/safe_provider.dart';
 import '../providers/user_provider.dart';
+import '../widgets/notification_navigation_binder.dart';
 import '../widgets/notification_sync_listener.dart';
 import 'main_screen.dart';
 
@@ -20,6 +22,9 @@ class AuthenticatedShell extends StatelessWidget {
 
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => NotificationNavigationProvider(),
+        ),
         ChangeNotifierProvider(
           create: (_) => BottomNavProvider(
             initialIndex: user.initialNavIndex,
@@ -37,8 +42,10 @@ class AuthenticatedShell extends StatelessWidget {
           )..load(),
         ),
       ],
-      child: const NotificationSyncListener(
-        child: MainScreen(),
+      child: const NotificationNavigationBinder(
+        child: NotificationSyncListener(
+          child: MainScreen(),
+        ),
       ),
     );
   }

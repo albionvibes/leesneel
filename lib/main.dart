@@ -10,7 +10,9 @@ import 'widgets/leesneel_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await LocalNotificationsService.instance.initialize();
+  final notifications = LocalNotificationsService.instance;
+  await notifications.initialize();
+  await notifications.captureLaunchNotificationTap();
   runApp(const LeesneelApp());
 }
 

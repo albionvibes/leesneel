@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Milestone-push: достигнут порог PRO 80% или 90% (сценарий 12).
@@ -32,6 +33,7 @@ class ProThresholdScheduler {
         proPercent: proPercent,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.safePro,
     );
   }
 
@@ -57,6 +59,7 @@ class ProThresholdScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.safePro,
     );
   }
 }

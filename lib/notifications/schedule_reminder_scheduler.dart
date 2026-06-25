@@ -6,6 +6,7 @@ import '../data/deposit_categories.dart';
 import '../models/safe_dashboard_data.dart';
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Локальные напоминания чемпиону по графику вкладов (3 ч и 10 мин до слота).
@@ -49,6 +50,7 @@ class ScheduleReminderScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.calendar,
     );
   }
 
@@ -74,6 +76,7 @@ class ScheduleReminderScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.calendar,
     );
   }
 
@@ -173,6 +176,9 @@ class ScheduleReminderScheduler {
     final id = idForSlot(event, dayIndex);
     if (scheduledIds.contains(id)) return;
     scheduledIds.add(id);
+    final payload = NotificationDeepLink.calendarSlot(
+      event.scheduleSlotKey(dayIndex),
+    );
 
     try {
       await plugin.zonedSchedule(
@@ -183,6 +189,7 @@ class ScheduleReminderScheduler {
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        payload: payload,
       );
     } catch (e, st) {
       debugPrint('ScheduleReminderScheduler: $logLabel id=$id: $e\n$st');

@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Реактивационный push: 24 часа без целевого действия (сценарий 4).
@@ -39,6 +40,7 @@ class SilenceReactivationScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.silenceForRole(isRegulator: isRegulator),
     );
   }
 
@@ -76,6 +78,7 @@ class SilenceReactivationScheduler {
         scheduledDate: notifyAt,
         notificationDetails: service.scheduleReminderDetails(),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationDeepLink.silenceForRole(isRegulator: isRegulator),
       );
     } catch (e, st) {
       debugPrint('SilenceReactivationScheduler: sync failed: $e\n$st');
@@ -99,6 +102,7 @@ class SilenceReactivationScheduler {
         isRegulator: isRegulator,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.silenceForRole(isRegulator: isRegulator),
     );
   }
 

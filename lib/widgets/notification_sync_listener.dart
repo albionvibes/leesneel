@@ -28,25 +28,30 @@ class NotificationSyncListener extends StatefulWidget {
 class _NotificationSyncListenerState extends State<NotificationSyncListener> {
   String? _lastSyncKey;
   bool _syncInFlight = false;
+  UserProvider? _userProvider;
+  SafeProvider? _safeProvider;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _attachListeners();
       _maybeSync();
     });
   }
 
   void _attachListeners() {
-    context.read<UserProvider>().addListener(_maybeSync);
-    context.read<SafeProvider>().addListener(_maybeSync);
+    _userProvider = context.read<UserProvider>();
+    _safeProvider = context.read<SafeProvider>();
+    _userProvider!.addListener(_maybeSync);
+    _safeProvider!.addListener(_maybeSync);
   }
 
   @override
   void dispose() {
-    context.read<UserProvider>().removeListener(_maybeSync);
-    context.read<SafeProvider>().removeListener(_maybeSync);
+    _userProvider?.removeListener(_maybeSync);
+    _safeProvider?.removeListener(_maybeSync);
     super.dispose();
   }
 
