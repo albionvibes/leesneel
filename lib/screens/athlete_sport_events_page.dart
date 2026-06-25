@@ -259,6 +259,7 @@ class _AthleteSportEventsPageState extends State<AthleteSportEventsPage> {
                   context,
                   row: row,
                   categories: categories,
+                  athleteCompanionId: widget.companionId,
                   onContributionConfirmed: () {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!context.mounted) return;
