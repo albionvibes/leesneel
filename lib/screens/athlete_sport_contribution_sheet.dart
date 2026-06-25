@@ -7,9 +7,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../data/deposit_categories.dart';
+import '../models/kpi_models.dart';
 import '../models/safe_dashboard_data.dart';
 import '../providers/safe_provider.dart';
 import '../theme/leesneel_layout.dart';
+import 'kpi_entry_sheet.dart';
 
 /// Одна строка календаря: событие и конкретный день недели.
 typedef AthleteScheduleRow = ({SafeScheduleEvent event, int dayIndex});
@@ -416,6 +418,7 @@ void showAthleteSportContributionConfirmSheet(
   required AthleteScheduleRow row,
   required List<DepositCategory> categories,
   VoidCallback? onContributionConfirmed,
+  String? athleteCompanionId,
 }) {
   final safe = context.read<SafeProvider>();
   showModalBottomSheet<void>(
@@ -431,6 +434,7 @@ void showAthleteSportContributionConfirmSheet(
         categories: categories,
         safe: safe,
         onContributionConfirmed: onContributionConfirmed,
+        athleteCompanionId: athleteCompanionId ?? 'neil',
       ),
     ),
   );
@@ -442,12 +446,14 @@ class _SportContributionConfirmBody extends StatefulWidget {
     required this.categories,
     required this.safe,
     this.onContributionConfirmed,
+    this.athleteCompanionId = 'neil',
   });
 
   final AthleteScheduleRow row;
   final List<DepositCategory> categories;
   final SafeProvider safe;
   final VoidCallback? onContributionConfirmed;
+  final String athleteCompanionId;
 
   @override
   State<_SportContributionConfirmBody> createState() =>
@@ -520,8 +526,34 @@ class _SportContributionConfirmBodyState
     await safe.updateCounts(pendingDepositsCount: next);
     if (!mounted) return;
     setState(() => _submitting = false);
+    final isSportCategory = _event.categoryId == 'sport';
+    // Захватываем нужное до pop() — context будет невалиден после dismiss
+    KpiSkill? kpiSkill;
+    KpiGoal? kpiGoal;
+    if (isSportCategory) {
+      final data = safe.data;
+      if (data.kpiSkills.isNotEmpty) {
+        kpiSkill = data.kpiSkills.first;
+        kpiGoal = data.kpiGoals
+            .where((g) => g.skillId == kpiSkill!.id && g.isActive)
+            .firstOrNull;
+      }
+    }
     nav.pop();
     widget.onContributionConfirmed?.call();
+    if (isSportCategory && kpiSkill != null && kpiGoal != null) {
+      final navCtx = nav.context;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!navCtx.mounted) return;
+        showKpiEntrySheet(
+          context: navCtx,
+          safe: safe,
+          skill: kpiSkill!,
+          goal: kpiGoal!,
+          companionId: widget.athleteCompanionId,
+        );
+      });
+    }
   }
 
   @override

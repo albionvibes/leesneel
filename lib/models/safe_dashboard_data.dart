@@ -1,4 +1,5 @@
 import '../data/deposit_categories.dart';
+import 'kpi_models.dart';
 
 /// Событие в «графике вкладов» (расписание).
 class SafeScheduleEvent {
@@ -107,7 +108,15 @@ class SafeDashboardData {
     this.attentionConfig,
     this.attentionEntries = const [],
     this.attentionStreakNotifiedKeys = const [],
-  }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
+    this.kpiSkills = const [],
+    this.kpiGoals = const [],
+    this.kpiEntries = const [],
+    this.kpiStreaks = const [],
+    this.kpiGoalChangeRequests = const [],
+    Map<String, int>? kpiSkipCounters,
+    this.kpiStreakRewardNotifiedKeys = const [],
+  }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths,
+       _kpiSkipCounters = kpiSkipCounters;
 
   /// Баланс в Монетах Нила (NC).
   final int balanceNc;
@@ -215,6 +224,31 @@ class SafeDashboardData {
   /// Ключи завершённых стриков, по которым уже отправлен бонусный push.
   final List<String> attentionStreakNotifiedKeys;
 
+  // ─── KPI-Дневник ─────────────────────────────────────────────────────────
+
+  /// Навыки KPI-Дневника (максимум 2 активных).
+  final List<KpiSkill> kpiSkills;
+
+  /// Цели KPI (active + archived).
+  final List<KpiGoal> kpiGoals;
+
+  /// Записи атлета после тренировок.
+  final List<KpiEntry> kpiEntries;
+
+  /// Изолированные стрики по каждому навыку.
+  final List<KpiStreak> kpiStreaks;
+
+  /// Запросы на смену цели (история).
+  final List<KpiGoalChangeRequest> kpiGoalChangeRequests;
+
+  final Map<String, int>? _kpiSkipCounters;
+
+  /// Счётчики пропусков по skillId (сбрасывается при следующей записи).
+  Map<String, int> get kpiSkipCounters => _kpiSkipCounters ?? const {};
+
+  /// Ключи завершённых стриков KPI: '${skillId}_${completedAtIso}'.
+  final List<String> kpiStreakRewardNotifiedKeys;
+
   static const Object _unset = Object();
 
   SafeDashboardData copyWith({
@@ -250,6 +284,13 @@ class SafeDashboardData {
     Object? attentionConfig = _unset,
     List<AttentionEntry>? attentionEntries,
     List<String>? attentionStreakNotifiedKeys,
+    List<KpiSkill>? kpiSkills,
+    List<KpiGoal>? kpiGoals,
+    List<KpiEntry>? kpiEntries,
+    List<KpiStreak>? kpiStreaks,
+    List<KpiGoalChangeRequest>? kpiGoalChangeRequests,
+    Map<String, int>? kpiSkipCounters,
+    List<String>? kpiStreakRewardNotifiedKeys,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -325,6 +366,15 @@ class SafeDashboardData {
       attentionEntries: attentionEntries ?? this.attentionEntries,
       attentionStreakNotifiedKeys:
           attentionStreakNotifiedKeys ?? this.attentionStreakNotifiedKeys,
+      kpiSkills: kpiSkills ?? this.kpiSkills,
+      kpiGoals: kpiGoals ?? this.kpiGoals,
+      kpiEntries: kpiEntries ?? this.kpiEntries,
+      kpiStreaks: kpiStreaks ?? this.kpiStreaks,
+      kpiGoalChangeRequests:
+          kpiGoalChangeRequests ?? this.kpiGoalChangeRequests,
+      kpiSkipCounters: kpiSkipCounters ?? _kpiSkipCounters,
+      kpiStreakRewardNotifiedKeys:
+          kpiStreakRewardNotifiedKeys ?? this.kpiStreakRewardNotifiedKeys,
     );
   }
 
@@ -367,6 +417,14 @@ class SafeDashboardData {
     'attentionConfig': attentionConfig?.toJson(),
     'attentionEntries': attentionEntries.map((e) => e.toJson()).toList(),
     'attentionStreakNotifiedKeys': attentionStreakNotifiedKeys,
+    'kpiSkills': kpiSkills.map((e) => e.toJson()).toList(),
+    'kpiGoals': kpiGoals.map((e) => e.toJson()).toList(),
+    'kpiEntries': kpiEntries.map((e) => e.toJson()).toList(),
+    'kpiStreaks': kpiStreaks.map((e) => e.toJson()).toList(),
+    'kpiGoalChangeRequests':
+        kpiGoalChangeRequests.map((e) => e.toJson()).toList(),
+    'kpiSkipCounters': _kpiSkipCounters ?? const <String, int>{},
+    'kpiStreakRewardNotifiedKeys': kpiStreakRewardNotifiedKeys,
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
@@ -526,7 +584,46 @@ class SafeDashboardData {
               ?.map((e) => e.toString())
               .toList() ??
           const [],
+      kpiSkills: (json['kpiSkills'] as List<dynamic>?)
+              ?.map((e) => KpiSkill.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
+      kpiGoals: (json['kpiGoals'] as List<dynamic>?)
+              ?.map((e) => KpiGoal.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
+      kpiEntries: (json['kpiEntries'] as List<dynamic>?)
+              ?.map((e) => KpiEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
+      kpiStreaks: (json['kpiStreaks'] as List<dynamic>?)
+              ?.map((e) => KpiStreak.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
+      kpiGoalChangeRequests: (json['kpiGoalChangeRequests'] as List<dynamic>?)
+              ?.map((e) => KpiGoalChangeRequest.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ))
+              .toList() ??
+          const [],
+      kpiSkipCounters: _decodeKpiSkipCounters(json['kpiSkipCounters']),
+      kpiStreakRewardNotifiedKeys:
+          (json['kpiStreakRewardNotifiedKeys'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
     );
+  }
+
+  static Map<String, int>? _decodeKpiSkipCounters(Object? raw) {
+    if (raw == null || raw is! Map) return null;
+    final out = <String, int>{};
+    for (final e in raw.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      out[e.key.toString()] = (v as num).toInt();
+    }
+    return out.isEmpty ? null : out;
   }
 
   /// Безопасный разбор: только объект с строковыми путями; иначе null (пустая карта через геттер).

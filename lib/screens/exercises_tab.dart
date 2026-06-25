@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../companion_copy.dart';
+import '../models/kpi_models.dart';
 import '../models/safe_dashboard_data.dart';
 import '../models/user_profile.dart';
 import '../providers/family_provider.dart';
@@ -10,6 +11,9 @@ import '../widgets/glass_card.dart';
 import 'detector_detail_screen.dart';
 import 'detector_fill_sheet.dart';
 import 'detector_setup_sheet.dart';
+import 'kpi_diary_screen.dart';
+import 'kpi_diary_parent_screen.dart';
+import 'kpi_setup_sheet.dart';
 
 /// Вкладка «Практики» — компактные карточки упражнений, тап → детальный экран.
 class ExercisesTab extends StatelessWidget {
@@ -46,6 +50,15 @@ class ExercisesTab extends StatelessWidget {
           _DetectorCard(
             config: data.attentionConfig,
             entries: data.attentionEntries,
+            profile: profile,
+            safe: safe,
+          ),
+          const SizedBox(height: 16),
+          _KpiDiaryCard(
+            skills: data.kpiSkills,
+            goals: data.kpiGoals,
+            entries: data.kpiEntries,
+            streaks: data.kpiStreaks,
             profile: profile,
             safe: safe,
           ),
@@ -707,6 +720,420 @@ class _StreakBadge extends StatelessWidget {
     return streak;
   }
 }
+
+// ─── KPI-Дневник карточка ────────────────────────────────────────────────────
+
+class _KpiDiaryCard extends StatelessWidget {
+  const _KpiDiaryCard({
+    required this.skills,
+    required this.goals,
+    required this.entries,
+    required this.streaks,
+    required this.profile,
+    required this.safe,
+  });
+
+  final List<KpiSkill> skills;
+  final List<KpiGoal> goals;
+  final List<KpiEntry> entries;
+  final List<KpiStreak> streaks;
+  final UserProfile profile;
+  final SafeProvider safe;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final green = theme.colorScheme.primary;
+    final companionId = profile.companionId;
+    final name = CompanionCopy.firstName(companionId);
+    final athleteName = context.read<FamilyProvider>().family?.athleteDisplayName ?? 'Чемп';
+
+    final activeSkills = skills;
+    final hasActive = activeSkills.isNotEmpty;
+
+    if (!hasActive) {
+      return _KpiCardInactive(
+        profile: profile,
+        green: green,
+        companionId: companionId,
+        name: name,
+      );
+    }
+
+    if (profile.isAthlete) {
+      return _KpiCardAthlete(
+        skills: activeSkills,
+        goals: goals,
+        entries: entries,
+        streaks: streaks,
+        green: green,
+        profile: profile,
+        safe: safe,
+        companionId: companionId,
+        name: name,
+      );
+    }
+
+    return _KpiCardRegulator(
+      skills: activeSkills,
+      goals: goals,
+      entries: entries,
+      streaks: streaks,
+      green: green,
+      profile: profile,
+      safe: safe,
+      companionId: companionId,
+      name: name,
+      athleteName: athleteName,
+    );
+  }
+}
+
+// ─── KPI: Не активировано ────────────────────────────────────────────────────
+
+class _KpiCardInactive extends StatelessWidget {
+  const _KpiCardInactive({
+    required this.profile,
+    required this.green,
+    required this.companionId,
+    required this.name,
+  });
+
+  final UserProfile profile;
+  final Color green;
+  final String companionId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CardHeader(
+            icon: Icons.show_chart_rounded,
+            title: 'KPI-Дневник',
+            subtitle: 'Отслеживай прогресс навыков',
+            green: green,
+          ),
+          const SizedBox(height: 16),
+          _CompanionLine(
+            companionId: companionId,
+            name: name,
+            message: profile.isRegulator
+                ? 'Выбери навык и поставь цель — чемп начнёт фиксировать свой прогресс после каждой тренировки.'
+                : 'Жди — как только родитель настроит KPI-Дневник, ты начнёшь видеть свой настоящий прогресс.',
+            green: green,
+            theme: theme,
+          ),
+          if (profile.isRegulator) ...[
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: green,
+                  foregroundColor: const Color(0xFF080D2A),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () => showKpiSetupSheet(context: context),
+                child: Text(
+                  'Настроить KPI-Дневник',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: const Color(0xFF080D2A),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── KPI: Атлет ──────────────────────────────────────────────────────────────
+
+class _KpiCardAthlete extends StatelessWidget {
+  const _KpiCardAthlete({
+    required this.skills,
+    required this.goals,
+    required this.entries,
+    required this.streaks,
+    required this.green,
+    required this.profile,
+    required this.safe,
+    required this.companionId,
+    required this.name,
+  });
+
+  final List<KpiSkill> skills;
+  final List<KpiGoal> goals;
+  final List<KpiEntry> entries;
+  final List<KpiStreak> streaks;
+  final Color green;
+  final UserProfile profile;
+  final SafeProvider safe;
+  final String companionId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final firstSkill = skills.first;
+    final firstGoal = goals.firstWhere(
+      (g) => g.skillId == firstSkill.id && g.isActive,
+      orElse: () => goals.firstWhere((g) => g.skillId == firstSkill.id),
+    );
+    final firstStreak = streaks
+        .where((s) => s.skillId == firstSkill.id)
+        .firstOrNull;
+    final streakCount = firstStreak?.currentCount ?? 0;
+    final recentEntries = entries
+        .where((e) => e.skillId == firstSkill.id)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final last2 = recentEntries.take(2).toList();
+
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => KpiDiaryScreen(
+            safe: safe,
+            profile: profile,
+          ),
+        ),
+      ),
+      child: GlassCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _CardHeader(
+              icon: Icons.show_chart_rounded,
+              title: 'KPI-Дневник',
+              subtitle: 'Твой прогресс навыков',
+              green: green,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (streakCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: green.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.local_fire_department_rounded,
+                              color: green, size: 14),
+                          const SizedBox(width: 3),
+                          Text(
+                            '$streakCount/${firstGoal.streakLength}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: green,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded,
+                      color: Colors.white.withValues(alpha: 0.25), size: 18),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _CompanionLine(
+              companionId: companionId,
+              name: name,
+              message: streakCount > 0
+                  ? '🔥 $streakCount из ${firstGoal.streakLength} к награде! Цель: ${_fmtTarget(firstGoal.targetValue)} ${firstSkill.unit}'
+                  : 'Фиксируй результат после каждой тренировки. Цель: ${_fmtTarget(firstGoal.targetValue)} ${firstSkill.unit}',
+              green: green,
+              theme: theme,
+            ),
+            if (last2.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...last2.map(
+                (e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        e.achievedGoal
+                            ? Icons.check_circle_rounded
+                            : Icons.cancel_rounded,
+                        color: e.achievedGoal ? green : Colors.grey,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${_formatDate(e.createdAt)}: ${_fmtVal(e.value)} ${firstSkill.unit}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _fmtTarget(double v) =>
+      v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  static String _fmtVal(double v) =>
+      v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  static String _formatDate(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt).inDays;
+    if (diff == 0) return 'Сегодня';
+    if (diff == 1) return 'Вчера';
+    return '${dt.day}.${dt.month.toString().padLeft(2, '0')}';
+  }
+}
+
+// ─── KPI: Регулятор ───────────────────────────────────────────────────────────
+
+class _KpiCardRegulator extends StatelessWidget {
+  const _KpiCardRegulator({
+    required this.skills,
+    required this.goals,
+    required this.entries,
+    required this.streaks,
+    required this.green,
+    required this.profile,
+    required this.safe,
+    required this.companionId,
+    required this.name,
+    required this.athleteName,
+  });
+
+  final List<KpiSkill> skills;
+  final List<KpiGoal> goals;
+  final List<KpiEntry> entries;
+  final List<KpiStreak> streaks;
+  final Color green;
+  final UserProfile profile;
+  final SafeProvider safe;
+  final String companionId;
+  final String name;
+  final String athleteName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final firstSkill = skills.first;
+    final firstStreak = streaks
+        .where((s) => s.skillId == firstSkill.id)
+        .firstOrNull;
+    final streakCount = firstStreak?.currentCount ?? 0;
+    final lastEntry = entries
+        .where((e) => e.skillId == firstSkill.id)
+        .fold<KpiEntry?>(
+          null,
+          (prev, e) =>
+              prev == null || e.createdAt.isAfter(prev.createdAt) ? e : prev,
+        );
+    final firstGoal = goals
+        .where((g) => g.skillId == firstSkill.id && g.isActive)
+        .firstOrNull;
+
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => KpiDiaryParentScreen(
+            safe: safe,
+            profile: profile,
+          ),
+        ),
+      ),
+      child: GlassCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _CardHeader(
+              icon: Icons.show_chart_rounded,
+              title: 'KPI-Дневник',
+              subtitle: lastEntry != null
+                  ? 'Последняя запись: ${_formatDate(lastEntry.createdAt)}'
+                  : 'Ещё нет записей',
+              subtitleColor: lastEntry != null
+                  ? green.withValues(alpha: 0.8)
+                  : Colors.white.withValues(alpha: 0.4),
+              green: green,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (streakCount > 0 && firstGoal != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: green.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.local_fire_department_rounded,
+                              color: green, size: 14),
+                          const SizedBox(width: 3),
+                          Text(
+                            '$streakCount/${firstGoal.streakLength}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: green,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded,
+                      color: Colors.white.withValues(alpha: 0.25), size: 18),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _CompanionLine(
+              companionId: companionId,
+              name: name,
+              message: lastEntry != null
+                  ? '$athleteName фиксирует прогресс — смотри данные внутри.'
+                  : '$athleteName ещё не вводил данные. Первая запись появится после тренировки.',
+              green: green,
+              theme: theme,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _formatDate(DateTime dt) {
+    return '${dt.day}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
+  }
+}
+
+// ─── Shared mini widgets ────────────────────────────────────────────────────
 
 class _MiniBar extends StatelessWidget {
   const _MiniBar({
