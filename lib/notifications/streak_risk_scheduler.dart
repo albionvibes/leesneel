@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Антикризисный push чемпиону: 2+ дня без подтверждённых вкладов (сценарий 8).
@@ -38,6 +39,7 @@ class StreakRiskScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.safe,
     );
   }
 
@@ -71,6 +73,7 @@ class StreakRiskScheduler {
         scheduledDate: notifyAt,
         notificationDetails: service.scheduleReminderDetails(),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationDeepLink.safe,
       );
     } catch (e, st) {
       debugPrint('StreakRiskScheduler: sync failed: $e\n$st');
@@ -88,6 +91,7 @@ class StreakRiskScheduler {
       title: CompanionNotificationCopy.scheduleReminderTitle(companionId),
       body: CompanionNotificationCopy.streakRiskBody(companionId: companionId),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.safe,
     );
   }
 

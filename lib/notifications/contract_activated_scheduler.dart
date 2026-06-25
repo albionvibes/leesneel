@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Push чемпиону: контракт подтверждён и активен на рынке (сценарий 11).
@@ -27,6 +28,7 @@ class ContractActivatedScheduler {
         companionId: companionId,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.market,
     );
   }
 
@@ -50,6 +52,7 @@ class ContractActivatedScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.market,
     );
   }
 }

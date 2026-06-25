@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/safe_dashboard_data.dart';
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 import 'yesterday_completion_stats.dart';
 
@@ -47,6 +48,7 @@ class DailySummaryScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.safe,
     );
   }
 
@@ -91,6 +93,7 @@ class DailySummaryScheduler {
         notificationDetails: service.scheduleReminderDetails(),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
+        payload: NotificationDeepLink.safe,
       );
     } catch (e, st) {
       debugPrint('DailySummaryScheduler: sync failed: $e\n$st');
@@ -116,6 +119,7 @@ class DailySummaryScheduler {
         isRegulator: isRegulator,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.safe,
     );
   }
 

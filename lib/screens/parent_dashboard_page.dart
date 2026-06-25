@@ -63,10 +63,12 @@ class SafeTabContent extends StatefulWidget {
     super.key,
     required this.companionId,
     required this.isRegulator,
+    this.highlightPro = false,
   });
 
   final String companionId;
   final bool isRegulator;
+  final bool highlightPro;
 
   @override
   State<SafeTabContent> createState() => _SafeTabContentState();
@@ -335,7 +337,19 @@ class _SafeTabContentState extends State<SafeTabContent> {
             ),
             // Круговой прогресс PRO — правая треть
             Expanded(
-              child: Row(
+              child: DecoratedBox(
+                decoration: widget.highlightPro
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFFFC107).withOpacity(0.85),
+                          width: 1.5,
+                        ),
+                      )
+                    : const BoxDecoration(),
+                child: Padding(
+                  padding: EdgeInsets.all(widget.highlightPro ? 6 : 0),
+                  child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -376,6 +390,8 @@ class _SafeTabContentState extends State<SafeTabContent> {
                     ),
                   ),
                 ],
+                  ),
+                ),
               ),
             ),
           ],

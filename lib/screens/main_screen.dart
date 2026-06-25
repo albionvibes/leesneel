@@ -10,6 +10,7 @@ import '../models/contract_draft.dart';
 import '../models/safe_dashboard_data.dart';
 import '../models/user_profile.dart';
 import '../providers/bottom_nav_provider.dart';
+import '../providers/notification_navigation_provider.dart';
 import '../providers/safe_provider.dart';
 import '../config/app_environment.dart';
 import '../providers/user_provider.dart';
@@ -36,8 +37,24 @@ enum _ContractCostDialogResult { reject }
 
 /// Главный экран приложения — Рынок наград (показывается после онбординга).
 /// Индекс вкладки хранится в [BottomNavProvider].
-class MainScreen extends StatelessWidget {
+class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  final _navBarKey = GlobalKey<CurvedNavigationBarState>();
+  int _lastNavIndex = -1;
+
+  void _syncNavBar(int index) {
+    if (_lastNavIndex == index) return;
+    _lastNavIndex = index;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navBarKey.currentState?.setPage(index);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +67,8 @@ class MainScreen extends StatelessWidget {
     final green = theme.colorScheme.primary;
     final nav = context.watch<BottomNavProvider>();
     final selectedIndex = nav.currentIndex;
+    final notificationNav = context.watch<NotificationNavigationProvider>();
+    _syncNavBar(selectedIndex);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -90,8 +109,15 @@ class MainScreen extends StatelessWidget {
                       SafeTabContent(
                         companionId: profile.companionId,
                         isRegulator: profile.isRegulator,
+                        highlightPro: notificationNav.safeHighlightPro,
                       ),
-                      _buildChartTab(context, theme, green, profile),
+                      _buildChartTab(
+                        context,
+                        theme,
+                        green,
+                        profile,
+                        notificationNav,
+                      ),
                       _buildAuditTab(context, theme, green, profile),
                       _buildMarketTab(context, theme, green, profile),
                       ExercisesTab(profile: profile),
@@ -105,6 +131,7 @@ class MainScreen extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: CurvedNavigationBar(
+        key: _navBarKey,
         index: selectedIndex,
         backgroundColor: theme.scaffoldBackgroundColor,
         color: theme.colorScheme.surface,
@@ -199,6 +226,7 @@ class MainScreen extends StatelessWidget {
     ThemeData theme,
     Color green,
     UserProfile profile,
+    NotificationNavigationProvider notificationNav,
   ) {
     final safe = context.watch<SafeProvider>();
     final data = safe.data;
@@ -335,6 +363,8 @@ class MainScreen extends StatelessWidget {
                   : defaultDepositCategories,
               photoUploadedSlotKeys: data.scheduleSlotPhotoUploadedKeys.toSet(),
               showParentDelete: canConfigure,
+              initialDayIndex: notificationNav.calendarDayIndex,
+              highlightSlotKey: notificationNav.calendarHighlightSlotKey,
               onDeleteSlot: (event, dayIndex) => context
                   .read<SafeProvider>()
                   .removeScheduleDayFromEvent(event, dayIndex),

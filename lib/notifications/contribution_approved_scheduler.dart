@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Push чемпиону об успехе: вклад подтверждён, монеты начислены (сценарий 6).
@@ -27,6 +28,7 @@ class ContributionApprovedScheduler {
         companionId: companionId,
       ),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.safe,
     );
   }
 
@@ -50,6 +52,7 @@ class ContributionApprovedScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.safe,
     );
   }
 }

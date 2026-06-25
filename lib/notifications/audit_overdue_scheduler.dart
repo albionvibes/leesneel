@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'companion_notification_copy.dart';
 import 'local_notifications_service.dart';
+import 'notification_deep_link.dart';
 import 'notification_ids.dart';
 
 /// Reminder регулятору: вклады висят в аудите дольше 12 ч без решения (сценарий 9).
@@ -35,6 +36,7 @@ class AuditOverdueScheduler {
       scheduledDate: notifyAt,
       notificationDetails: service.scheduleReminderDetails(),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationDeepLink.audit,
     );
   }
 
@@ -70,6 +72,7 @@ class AuditOverdueScheduler {
         scheduledDate: notifyAt,
         notificationDetails: service.scheduleReminderDetails(),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationDeepLink.audit,
       );
     } catch (e, st) {
       debugPrint('AuditOverdueScheduler: sync failed: $e\n$st');
@@ -87,6 +90,7 @@ class AuditOverdueScheduler {
       title: CompanionNotificationCopy.scheduleReminderTitle(companionId),
       body: CompanionNotificationCopy.auditOverdueBody(companionId: companionId),
       notificationDetails: service.scheduleReminderDetails(),
+      payload: NotificationDeepLink.audit,
     );
   }
 }

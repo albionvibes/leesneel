@@ -15,4 +15,10 @@ class BottomNavProvider with ChangeNotifier {
     _currentIndex = value;
     notifyListeners();
   }
+
+  /// Переключить вкладку даже если индекс совпадает (для deep link).
+  void setIndex(int value) {
+    _currentIndex = value;
+    notifyListeners();
+  }
 }

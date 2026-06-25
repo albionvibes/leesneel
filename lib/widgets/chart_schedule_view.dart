@@ -14,6 +14,8 @@ class ChartScheduleView extends StatefulWidget {
     this.photoUploadedSlotKeys = const {},
     this.showParentDelete = false,
     this.onDeleteSlot,
+    this.initialDayIndex,
+    this.highlightSlotKey,
   });
 
   final Color green;
@@ -30,6 +32,12 @@ class ChartScheduleView extends StatefulWidget {
   final Future<void> Function(SafeScheduleEvent event, int dayIndex)?
       onDeleteSlot;
 
+  /// Начальный день вкладки (0=Пн … 6=Вс, 7=Все).
+  final int? initialDayIndex;
+
+  /// Подсветить строку слота после deep link из push.
+  final String? highlightSlotKey;
+
   @override
   State<ChartScheduleView> createState() => _ChartScheduleViewState();
 }
@@ -43,7 +51,24 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
   @override
   void initState() {
     super.initState();
-    _selectedDayIndex = (DateTime.now().weekday - 1).clamp(0, 6);
+    _selectedDayIndex = widget.initialDayIndex ??
+        (DateTime.now().weekday - 1).clamp(0, 6);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChartScheduleView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialDayIndex != null &&
+        widget.initialDayIndex != oldWidget.initialDayIndex) {
+      _selectedDayIndex = widget.initialDayIndex!;
+    }
+  }
+
+  bool _isHighlightedSlot(SafeScheduleEvent event, int dayIndex) {
+    final key = widget.highlightSlotKey;
+    if (key == null || key.isEmpty) return false;
+    final slotKey = event.scheduleSlotKey(dayIndex);
+    return key == slotKey || key.startsWith('$slotKey\x1f');
   }
 
   Map<String, IconData> get _iconsByCategoryId => {
@@ -147,10 +172,24 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
   ) {
     final st = _slotStatusStyle(green, event, dayIndex);
     final icon = _iconsByCategoryId[event.categoryId] ?? Icons.category_rounded;
+    final highlighted = _isHighlightedSlot(event, dayIndex);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
+      child: DecoratedBox(
+        decoration: highlighted
+            ? BoxDecoration(
+                color: green.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: green.withOpacity(0.55)),
+              )
+            : const BoxDecoration(),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: highlighted ? 8 : 0,
+            vertical: highlighted ? 6 : 0,
+          ),
+          child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -208,6 +247,8 @@ class _ChartScheduleViewState extends State<ChartScheduleView> {
           ),
           _parentDeleteTrailing(event, dayIndex),
         ],
+          ),
+        ),
       ),
     );
   }
