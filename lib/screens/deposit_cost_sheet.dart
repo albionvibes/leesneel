@@ -208,7 +208,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Установите награду в Монетах Нила за каждый вид вклада и выберите активные подкатегории.',
+                        'Укажи, сколько Монет Нила стоит каждый вклад, и выбери нужные виды.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: Colors.white.withOpacity(0.65),
                           height: 1.35,
@@ -275,7 +275,7 @@ class _DepositCostSheetState extends State<_DepositCostSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Заполните отмеченные поля'),
+            content: const Text('Заполни отмеченные поля'),
             backgroundColor: Colors.orange.shade800,
             behavior: SnackBarBehavior.floating,
           ),

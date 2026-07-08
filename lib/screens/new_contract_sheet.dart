@@ -70,7 +70,8 @@ class _NewContractSheetState extends State<_NewContractSheet>
     super.dispose();
   }
 
-  String get _title => _isRegulator ? 'Новый контракт' : 'Запрос контракта';
+  String get _title =>
+      _isRegulator ? 'Предложить награду' : 'Договориться о награде';
 
   String get _submitButtonLabel =>
       _isRegulator ? 'Добавить на рынок' : 'Отправить запрос';
@@ -389,7 +390,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
           enabled: isCostEditable,
           keyboardType: isCostEditable ? TextInputType.number : null,
           decoration: InputDecoration(
-            hintText: isCostEditable ? 'Укажите стоимость' : 'Оценит Регулятор',
+            hintText: isCostEditable ? 'Укажите стоимость' : 'Родитель оценит',
             hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
             filled: true,
             fillColor: Colors.white.withOpacity(0.06),
@@ -438,7 +439,7 @@ class _NewContractSheetState extends State<_NewContractSheet>
         if (!isCostEditable) ...[
           const SizedBox(height: 8),
           Text(
-            'Стоимость контракта оценит Регулятор (родитель)',
+            'Родитель решит, сколько это стоит',
             style: theme.textTheme.bodySmall?.copyWith(
               color: Colors.white.withOpacity(0.5),
             ),

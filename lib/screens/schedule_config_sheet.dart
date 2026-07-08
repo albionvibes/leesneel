@@ -214,12 +214,12 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
 
   String get _tasksTitle {
     final indices = _selectedDayIndices;
-    if (indices.isEmpty) return 'Задачи';
+    if (indices.isEmpty) return 'Вклады';
     if (indices.length == 1) {
-      return 'Задачи на ${_dayFullNames[indices.first]}';
+      return 'Вклады на ${_dayFullNames[indices.first]}';
     }
     final names = indices.map((i) => _dayLabels[i]).join(', ');
-    return 'Задачи на $names';
+    return 'Вклады на $names';
   }
 
   List<({SafeScheduleEvent event, int dayIndex, int eventIndex})>
@@ -304,7 +304,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
       if (updated.sharesTimeSlotWith(list[i])) {
         _showFeedback(
           message:
-              'На это время уже запланировано другое событие. Укажите другое время.',
+              'На это время уже есть планы. Выбери другое время.',
           success: false,
         );
         return false;
@@ -384,7 +384,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
   SafeScheduleEvent? _eventFromForm(List<int> days) {
     if (days.isEmpty) {
       _showFeedback(
-        message: 'Выберите хотя бы один день недели.',
+        message: 'Отметь хотя бы один день.',
         success: false,
       );
       return null;
@@ -405,7 +405,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     if (reward <= 0) {
       _showFeedback(
         message:
-            'Укажите стоимость вклада в настройках стоимости вкладов.',
+            'Сначала укажи цену вклада в настройках.',
         success: false,
       );
       return null;
@@ -431,7 +431,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
       if (newEvent.sharesTimeSlotWith(e)) {
         _showFeedback(
           message:
-              'На это время уже запланировано другое событие. Укажите другое время.',
+              'На это время уже есть планы. Выбери другое время.',
           success: false,
         );
         return false;
@@ -592,7 +592,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Расписание пока пустое',
+              'План пока пустой',
               style: theme.textTheme.titleMedium?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
@@ -601,7 +601,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Добавьте первое событие — ребёнок увидит его в Календаре и не пропустит',
+              'Добавь первый вклад - ребёнок увидит его в календаре и не пропустит',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.5),
                 height: 1.4,
@@ -823,7 +823,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
     if (rows.isEmpty) {
       return [
         Text(
-          'Нет запланированных задач',
+          'Нет запланированных вкладов',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: Colors.white.withOpacity(0.45),
           ),
@@ -939,7 +939,7 @@ class _ScheduleConfigSheetState extends State<_ScheduleConfigSheet> {
 
         // Подкатегория
         Text(
-          'ПОДКАТЕГОРИЯ',
+          'ВИД ВКЛАДА',
           style: theme.textTheme.labelMedium?.copyWith(
             color: Colors.white.withOpacity(0.6),
             letterSpacing: 0.5,

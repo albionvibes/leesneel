@@ -18,7 +18,7 @@ const _surfaceColor = Color(0xFF0D1016);
 const _green = Color(0xFF16FF76);
 
 const _kContributionSuccessMessage =
-    'Отличная работа, Чемп! Вклад зафиксирован и ожидает аудита у регулятора! Мы богатеем с каждым вкладом!';
+    'Отлично, Чемп! Вклад отправлен - родитель проверит. Богатеем с каждым вкладом!';
 
 /// Полноэкранное поздравление: конфетти, кубок и карточка с маскотом.
 void showContributionSuccessCelebration(
@@ -513,8 +513,7 @@ class _SportContributionConfirmBodyState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Не удалось отправить на аудит: вклад уже в очереди, слот не найден '
-            'в графике или не удалось сохранить фото. Попробуй другое фото или обнови экран.',
+            'Не получилось отправить. Попробуй другое фото или обнови экран.',
           ),
         ),
       );
@@ -653,7 +652,7 @@ class _SportContributionConfirmBodyState
                 children: [
                   Expanded(
                     child: Text(
-                      'Потенциальная награда',
+                      'Ты получишь',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withOpacity(0.55),
                       ),

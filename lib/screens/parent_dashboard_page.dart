@@ -251,7 +251,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'ТЕКУЩИЙ УРОВЕНЬ ВКЛАДОВ ЧЕМПИОНА',
+          'Как дела у чемпиона',
           style: theme.textTheme.titleSmall?.copyWith(
             color: Colors.white.withOpacity(0.7),
             letterSpacing: 0.5,
@@ -503,7 +503,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
             title: 'Настроить стоимость вкладов',
             subtitle: data.hasContributionCostSetup
                 ? 'Изменить цены'
-                : 'Установите цены',
+                : 'Укажи цены',
             borderColor: _green,
             badge: data.hasContributionCostSetup ? null : 'Нужно',
             badgeColor: _badgeNeeded,
@@ -513,7 +513,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
           _DashboardTile(
             icon: Icons.calendar_month_rounded,
             title: 'Управление графиком',
-            subtitle: 'Составьте план',
+            subtitle: 'Составь план',
             borderColor: const Color(0xFF2563EB),
             badge: data.scheduleConfigured ? null : 'Нужно',
             badgeColor: _badgeNeeded,
@@ -656,7 +656,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Попроси Регулятора (родителя) открыть «Настроить стоимость вкладов» и нажать «Сохранить». После этого ты сможешь выбирать вклады.',
+                  'Попроси родителя настроить цены вкладов - тогда сможешь их выбирать.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: Colors.white.withOpacity(0.72),
@@ -742,7 +742,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Этот тип вкладов пока заблокирован. Обратись к Регулятору (родителю), чтобы он включил эту категорию в настройках стоимости вкладов.',
+                  'Этот вклад пока закрыт. Попроси родителя включить его в настройках.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: Colors.white.withOpacity(0.72),
@@ -870,7 +870,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Смарт-контракты',
+                    'Награды',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
@@ -882,7 +882,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Создай первый контракт для своего Чемпиона, на который он будет вносить вклады за которые ты готов платить Монеты Нила',
+              'Придумай первую награду для чемпиона - то, что он получит за вклады.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.7),
                 height: 1.35,
@@ -947,7 +947,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              'Смарт-контракты',
+              'Награды',
               style: theme.textTheme.titleMedium?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,

@@ -113,7 +113,7 @@ class SystemActivatedPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Система контроля готова. Установите график вклада активов чемпиона (тренировки, сон, питание, спортивное обучение), чтобы $_companionDisplayName начал аудит дисциплины.',
+                            'Всё готово! Настрой план: когда чемпион тренируется, спит, ест и учится - а $_companionDisplayName будет с ним в паре.',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: Colors.white,
                               height: 1.4,
@@ -200,7 +200,7 @@ class SystemActivatedPage extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              'Настроить расписание',
+                              'Настроить план',
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: Colors.black,
                                 fontWeight: FontWeight.w600,

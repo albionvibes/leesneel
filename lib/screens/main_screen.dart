@@ -159,7 +159,7 @@ class _MainScreenState extends State<MainScreen> {
     final navLabels = <String>[
       'Сейф',
       profile.isRegulator ? 'График' : 'Календарь',
-      'Аудит',
+      'Проверка',
       'Рынок',
       'Профиль',
     ];
@@ -267,8 +267,8 @@ class _MainScreenState extends State<MainScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         canConfigure
-                            ? 'Регулятор, сначала установи базовую стоимость вкладов, чтобы я знал, как оценивать дисциплину!'
-                            : 'Здесь появится твоё расписание вкладов, когда Регулятор настроит награды и календарь. Заполнять ничего не нужно — только следовать плану.',
+                            ? 'Сначала укажи, сколько монет стоит каждый вклад - тренировка, сон, домашка. Займёт минуту!'
+                            : 'Тут появится твой план, когда родитель его настроит. Тебе делать ничего не надо - просто следуй ему.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: Colors.white,
                           height: 1.35,
@@ -394,7 +394,7 @@ class _MainScreenState extends State<MainScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        'Регулятор ещё не составил расписание. Как только сделает — здесь появятся твои вклады по дням.',
+                        'Родитель ещё не составил план. Как составит - увидишь тут свои дни вкладов.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: Colors.white,
                           height: 1.35,
@@ -635,8 +635,8 @@ class _MainScreenState extends State<MainScreen> {
                           children: [
                             Text(
                               isAthlete
-                                  ? 'Запросить контракт'
-                                  : 'Создать контракт',
+                                  ? 'Договориться о награде'
+                                  : 'Предложить награду',
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
@@ -645,8 +645,8 @@ class _MainScreenState extends State<MainScreen> {
                             const SizedBox(height: 4),
                             Text(
                               isAthlete
-                                  ? 'Запросить новый контракт у Регулятора (родителя)'
-                                  : 'Создать контракт на награду для Атлета (ребёнка)',
+                                  ? 'Договорись с родителем о новой награде'
+                                  : 'Предложи награду ребёнку',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: Colors.white.withOpacity(0.64),
                               ),
@@ -664,8 +664,8 @@ class _MainScreenState extends State<MainScreen> {
           if (visibleContractRequests.isNotEmpty) ...[
             Text(
               isAthlete
-                  ? 'Мои запросы контрактов'
-                  : 'Запросы контрактов от атлета',
+                  ? 'Мои предложения'
+                  : 'Предложения от ребёнка',
               style: theme.textTheme.titleMedium?.copyWith(
                 color: Colors.white.withOpacity(0.9),
               ),
@@ -687,7 +687,7 @@ class _MainScreenState extends State<MainScreen> {
           ],
           if (data.smartContracts.isNotEmpty) ...[
             Text(
-              'Контракты на рынке',
+              'Награды на рынке',
               style: theme.textTheme.titleMedium?.copyWith(
                 color: Colors.white.withOpacity(0.9),
               ),
@@ -733,7 +733,7 @@ class _MainScreenState extends State<MainScreen> {
                           ? [
                               TextSpan(
                                 text:
-                                    'Запрашивай контракты на вознаграждения у родителя. Выполняй цели и получай ${CompanionCopy.coinsLabel(profile.companionId)}. Подробности в ',
+                                    'Выбирай награду, которую хочешь, и копи на неё ${CompanionCopy.coinsLabel(profile.companionId)}. Подробнее - в ',
                               ),
                               if (hasMarketDiscount)
                                 TextSpan(
@@ -759,7 +759,7 @@ class _MainScreenState extends State<MainScreen> {
                           : [
                               const TextSpan(
                                 text:
-                                    'Создавай контракты на награды для ребёнка. Подробные инструкции в ',
+                                    'Предлагай награды ребёнку. Подробнее - в ',
                               ),
                               TextSpan(
                                 text: CompanionCopy.academyInPrepositional(
@@ -921,7 +921,7 @@ class _MainScreenState extends State<MainScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Стол Аудита',
+              'Проверка вкладов',
               style: theme.textTheme.headlineMedium?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
@@ -930,8 +930,8 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 8),
             Text(
               isRegulator
-                  ? 'Проверяй фото и принимай решение по каждому контракту.'
-                  : 'Следи за статусами отправленных вкладов.',
+                  ? 'Смотри фото и жми ✅ или ❌.'
+                  : 'Смотри, что решил родитель по твоим вкладам.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.64),
                 height: 1.35,
@@ -1015,7 +1015,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Нет контрактов на проверке',
+              'Пока нечего проверять',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: Colors.white.withOpacity(0.85),
@@ -1025,8 +1025,8 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 8),
             Text(
               isRegulator
-                  ? 'Когда атлет отправит подтверждение, контракт появится здесь.'
-                  : 'Запроси у регулятора возможность делать вклады и зарабатывать Монеты Нила.',
+                  ? 'Когда чемпион пришлёт фото - оно появится тут.'
+                  : 'Попроси родителя настроить план - тогда сможешь делать вклады и получать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.6),
@@ -1080,8 +1080,8 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 8),
             Text(
               isRegulator
-                  ? 'Подтвержденные контракты будут сохраняться здесь.'
-                  : 'Запроси у регулятора возможность делать вклады и зарабатывать Монеты Нила.',
+                  ? 'Тут будут все подтверждённые вклады чемпиона.'
+                  : 'Попроси родителя настроить план - тогда сможешь делать вклады и получать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.6),
@@ -1189,7 +1189,7 @@ class _MainScreenState extends State<MainScreen> {
                     const SizedBox(height: 6),
                     Text(
                       isRejected
-                          ? 'Отклонён Регулятором'
+                          ? 'Родитель отказал'
                           : 'Запрошено: $createdLabel',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: isRejected
@@ -1954,11 +1954,11 @@ class _MainScreenState extends State<MainScreen> {
         return AlertDialog(
           backgroundColor: const Color(0xFF0D1016),
           title: Text(
-            'Удалить контракт?',
+            'Удалить награду?',
             style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
           ),
           content: Text(
-            'Контракт «$contractTitle» будет удален с рынка. Это действие нельзя отменить.',
+            'Награда «$contractTitle» исчезнет с рынка. Обратно не вернуть.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: Colors.white.withOpacity(0.8),
             ),
@@ -2026,9 +2026,9 @@ class _MainScreenState extends State<MainScreen> {
           ),
           content: Text(
             familyId != null && familyId.isNotEmpty
-                ? 'Данные семьи (сейф, расписание) останутся на устройстве. '
-                    'Можно очистить их при выходе.'
-                : 'Выйти из аккаунта? Профиль останется на устройстве — можно войти снова.',
+                ? 'Твои данные (счёт, план) останутся на телефоне. '
+                    'Можно их стереть при выходе.'
+                : 'Точно выйти? Сможешь зайти снова в любой момент.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: Colors.white.withOpacity(0.8),
             ),
@@ -2148,7 +2148,7 @@ class _ContractCostDialogState extends State<_ContractCostDialog> {
         children: [
           Expanded(
             child: Text(
-              'Стоимость контракта',
+              'Сколько это стоит?',
               style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
             ),
           ),
