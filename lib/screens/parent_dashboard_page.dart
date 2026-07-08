@@ -15,7 +15,6 @@ import '../theme/leesneel_layout.dart';
 import 'athlete_neil_academy_page.dart';
 import 'athlete_sport_events_page.dart';
 import 'deposit_cost_sheet.dart';
-import 'kpi_diary_parent_screen.dart';
 import 'regulator_neil_academy_page.dart';
 import 'schedule_config_sheet.dart';
 
@@ -232,158 +231,10 @@ class _SafeTabContentState extends State<SafeTabContent> {
             const SizedBox(height: 24),
           ],
           _buildSmartContractSection(context, theme, data),
-          if (widget.isRegulator && data.kpiSkills.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            _buildKpiDashboardSection(context, theme, data),
-          ],
         ],
       ),
     );
   }
-
-  Widget _buildKpiDashboardSection(
-      BuildContext context, ThemeData theme, SafeDashboardData data) {
-    final green = theme.colorScheme.primary;
-    final firstSkill = data.kpiSkills.first;
-    final firstStreak = data.kpiStreaks
-        .where((s) => s.skillId == firstSkill.id)
-        .firstOrNull;
-    final firstGoal = data.kpiGoals
-        .where((g) => g.skillId == firstSkill.id && g.isActive)
-        .firstOrNull;
-    final lastEntry = data.kpiEntries
-        .where((e) => e.skillId == firstSkill.id)
-        .fold<_KpiEntryRef?>(
-          null,
-          (prev, e) => prev == null || e.createdAt.isAfter(prev.dt)
-              ? _KpiEntryRef(e.value, e.createdAt, e.achievedGoal)
-              : prev,
-        );
-
-    return GestureDetector(
-      onTap: () {
-        final safe = context.read<SafeProvider>();
-        final profile = context.read<UserProvider>().profile;
-        if (profile == null) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => KpiDiaryParentScreen(safe: safe, profile: profile),
-          ),
-        );
-      },
-      child: _GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: green.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.show_chart_rounded, color: green, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'KPI-Дневник',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        firstSkill.name,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (firstStreak != null && firstGoal != null && firstStreak.currentCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: green.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.local_fire_department_rounded,
-                            color: green, size: 14),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${firstStreak.currentCount}/${firstGoal.streakLength}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: green,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right_rounded,
-                    color: Colors.white.withValues(alpha: 0.25), size: 18),
-              ],
-            ),
-            if (lastEntry != null) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    lastEntry.achieved
-                        ? Icons.check_circle_rounded
-                        : Icons.cancel_rounded,
-                    color: lastEntry.achieved ? green : Colors.grey,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Последняя запись: ${_fmtVal(lastEntry.value, firstSkill.unit)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _formatDate(lastEntry.dt),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.3),
-                    ),
-                  ),
-                ],
-              ),
-            ] else ...[
-              const SizedBox(height: 8),
-              Text(
-                'Атлет ещё не добавил записей',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.35),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String _fmtVal(double v, String unit) {
-    final num = v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
-    return '$num $unit';
-  }
-
-  static String _formatDate(DateTime dt) =>
-      '${dt.day}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
 
   Widget _buildHeader(ThemeData theme, SafeDashboardData data) {
     final today = DateTime.now();
@@ -1747,12 +1598,4 @@ class _DepositTypeButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _KpiEntryRef {
-  const _KpiEntryRef(this.value, this.dt, this.achieved);
-
-  final double value;
-  final DateTime dt;
-  final bool achieved;
 }

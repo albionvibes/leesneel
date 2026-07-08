@@ -1,5 +1,4 @@
 import '../data/deposit_categories.dart';
-import 'kpi_models.dart';
 
 /// Событие в «графике вкладов» (расписание).
 class SafeScheduleEvent {
@@ -105,18 +104,7 @@ class SafeDashboardData {
     this.athleteProThresholdNotifiedKeys = const [],
     this.lastMarketGoalActionAtIso,
     this.lastMarketGoalReminderAnchorIso,
-    this.attentionConfig,
-    this.attentionEntries = const [],
-    this.attentionStreakNotifiedKeys = const [],
-    this.kpiSkills = const [],
-    this.kpiGoals = const [],
-    this.kpiEntries = const [],
-    this.kpiStreaks = const [],
-    this.kpiGoalChangeRequests = const [],
-    Map<String, int>? kpiSkipCounters,
-    this.kpiStreakRewardNotifiedKeys = const [],
-  }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths,
-       _kpiSkipCounters = kpiSkipCounters;
+  }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
   /// Баланс в Монетах Нила (NC).
   final int balanceNc;
@@ -215,40 +203,6 @@ class SafeDashboardData {
   /// уже отправлено «тихое напоминание».
   final String? lastMarketGoalReminderAnchorIso;
 
-  /// Настройки модуля «Детектор транзакций» (null — модуль не активирован).
-  final AttentionConfig? attentionConfig;
-
-  /// История заполненных форм Детектора (новые записи первыми).
-  final List<AttentionEntry> attentionEntries;
-
-  /// Ключи завершённых стриков, по которым уже отправлен бонусный push.
-  final List<String> attentionStreakNotifiedKeys;
-
-  // ─── KPI-Дневник ─────────────────────────────────────────────────────────
-
-  /// Навыки KPI-Дневника (максимум 2 активных).
-  final List<KpiSkill> kpiSkills;
-
-  /// Цели KPI (active + archived).
-  final List<KpiGoal> kpiGoals;
-
-  /// Записи атлета после тренировок.
-  final List<KpiEntry> kpiEntries;
-
-  /// Изолированные стрики по каждому навыку.
-  final List<KpiStreak> kpiStreaks;
-
-  /// Запросы на смену цели (история).
-  final List<KpiGoalChangeRequest> kpiGoalChangeRequests;
-
-  final Map<String, int>? _kpiSkipCounters;
-
-  /// Счётчики пропусков по skillId (сбрасывается при следующей записи).
-  Map<String, int> get kpiSkipCounters => _kpiSkipCounters ?? const {};
-
-  /// Ключи завершённых стриков KPI: '${skillId}_${completedAtIso}'.
-  final List<String> kpiStreakRewardNotifiedKeys;
-
   static const Object _unset = Object();
 
   SafeDashboardData copyWith({
@@ -281,16 +235,6 @@ class SafeDashboardData {
     List<String>? athleteProThresholdNotifiedKeys,
     Object? lastMarketGoalActionAtIso = _unset,
     Object? lastMarketGoalReminderAnchorIso = _unset,
-    Object? attentionConfig = _unset,
-    List<AttentionEntry>? attentionEntries,
-    List<String>? attentionStreakNotifiedKeys,
-    List<KpiSkill>? kpiSkills,
-    List<KpiGoal>? kpiGoals,
-    List<KpiEntry>? kpiEntries,
-    List<KpiStreak>? kpiStreaks,
-    List<KpiGoalChangeRequest>? kpiGoalChangeRequests,
-    Map<String, int>? kpiSkipCounters,
-    List<String>? kpiStreakRewardNotifiedKeys,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -360,21 +304,6 @@ class SafeDashboardData {
           identical(lastMarketGoalReminderAnchorIso, _unset)
           ? this.lastMarketGoalReminderAnchorIso
           : lastMarketGoalReminderAnchorIso as String?,
-      attentionConfig: identical(attentionConfig, _unset)
-          ? this.attentionConfig
-          : attentionConfig as AttentionConfig?,
-      attentionEntries: attentionEntries ?? this.attentionEntries,
-      attentionStreakNotifiedKeys:
-          attentionStreakNotifiedKeys ?? this.attentionStreakNotifiedKeys,
-      kpiSkills: kpiSkills ?? this.kpiSkills,
-      kpiGoals: kpiGoals ?? this.kpiGoals,
-      kpiEntries: kpiEntries ?? this.kpiEntries,
-      kpiStreaks: kpiStreaks ?? this.kpiStreaks,
-      kpiGoalChangeRequests:
-          kpiGoalChangeRequests ?? this.kpiGoalChangeRequests,
-      kpiSkipCounters: kpiSkipCounters ?? _kpiSkipCounters,
-      kpiStreakRewardNotifiedKeys:
-          kpiStreakRewardNotifiedKeys ?? this.kpiStreakRewardNotifiedKeys,
     );
   }
 
@@ -414,17 +343,6 @@ class SafeDashboardData {
     'athleteProThresholdNotifiedKeys': athleteProThresholdNotifiedKeys,
     'lastMarketGoalActionAtIso': lastMarketGoalActionAtIso,
     'lastMarketGoalReminderAnchorIso': lastMarketGoalReminderAnchorIso,
-    'attentionConfig': attentionConfig?.toJson(),
-    'attentionEntries': attentionEntries.map((e) => e.toJson()).toList(),
-    'attentionStreakNotifiedKeys': attentionStreakNotifiedKeys,
-    'kpiSkills': kpiSkills.map((e) => e.toJson()).toList(),
-    'kpiGoals': kpiGoals.map((e) => e.toJson()).toList(),
-    'kpiEntries': kpiEntries.map((e) => e.toJson()).toList(),
-    'kpiStreaks': kpiStreaks.map((e) => e.toJson()).toList(),
-    'kpiGoalChangeRequests':
-        kpiGoalChangeRequests.map((e) => e.toJson()).toList(),
-    'kpiSkipCounters': _kpiSkipCounters ?? const <String, int>{},
-    'kpiStreakRewardNotifiedKeys': kpiStreakRewardNotifiedKeys,
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
@@ -566,64 +484,7 @@ class SafeDashboardData {
           json['lastMarketGoalActionAtIso'] as String?,
       lastMarketGoalReminderAnchorIso:
           json['lastMarketGoalReminderAnchorIso'] as String?,
-      attentionConfig: json['attentionConfig'] != null
-          ? AttentionConfig.fromJson(
-              Map<String, dynamic>.from(json['attentionConfig'] as Map),
-            )
-          : null,
-      attentionEntries: (json['attentionEntries'] as List<dynamic>?)
-              ?.map(
-                (e) => AttentionEntry.fromJson(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList() ??
-          const [],
-      attentionStreakNotifiedKeys:
-          (json['attentionStreakNotifiedKeys'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
-      kpiSkills: (json['kpiSkills'] as List<dynamic>?)
-              ?.map((e) => KpiSkill.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
-          const [],
-      kpiGoals: (json['kpiGoals'] as List<dynamic>?)
-              ?.map((e) => KpiGoal.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
-          const [],
-      kpiEntries: (json['kpiEntries'] as List<dynamic>?)
-              ?.map((e) => KpiEntry.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
-          const [],
-      kpiStreaks: (json['kpiStreaks'] as List<dynamic>?)
-              ?.map((e) => KpiStreak.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
-          const [],
-      kpiGoalChangeRequests: (json['kpiGoalChangeRequests'] as List<dynamic>?)
-              ?.map((e) => KpiGoalChangeRequest.fromJson(
-                    Map<String, dynamic>.from(e as Map),
-                  ))
-              .toList() ??
-          const [],
-      kpiSkipCounters: _decodeKpiSkipCounters(json['kpiSkipCounters']),
-      kpiStreakRewardNotifiedKeys:
-          (json['kpiStreakRewardNotifiedKeys'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
     );
-  }
-
-  static Map<String, int>? _decodeKpiSkipCounters(Object? raw) {
-    if (raw == null || raw is! Map) return null;
-    final out = <String, int>{};
-    for (final e in raw.entries) {
-      final v = e.value;
-      if (v == null) continue;
-      out[e.key.toString()] = (v as num).toInt();
-    }
-    return out.isEmpty ? null : out;
   }
 
   /// Безопасный разбор: только объект с строковыми путями; иначе null (пустая карта через геттер).
@@ -893,116 +754,3 @@ class SmartContractGoal {
   }
 }
 
-// ─── Детектор транзакций ────────────────────────────────────────────────────
-
-/// Настройки модуля «Детектор транзакций» (задаёт родитель при активации).
-class AttentionConfig {
-  const AttentionConfig({
-    required this.dailyNc,
-    this.streakLength = 7,
-    required this.streakRewardNc,
-    this.notificationHour = 20,
-    this.notificationMinute = 0,
-  });
-
-  /// NC за один ежедневный чекин.
-  final int dailyNc;
-
-  /// Сколько дней подряд образуют стрик (по умолчанию 7).
-  final int streakLength;
-
-  /// Бонус NC за завершение стрика.
-  final int streakRewardNc;
-
-  /// Час вечернего напоминания (локальное время, 0–23).
-  final int notificationHour;
-
-  /// Минуты вечернего напоминания (0 / 15 / 30 / 45).
-  final int notificationMinute;
-
-  AttentionConfig copyWith({
-    int? dailyNc,
-    int? streakLength,
-    int? streakRewardNc,
-    int? notificationHour,
-    int? notificationMinute,
-  }) {
-    return AttentionConfig(
-      dailyNc: dailyNc ?? this.dailyNc,
-      streakLength: streakLength ?? this.streakLength,
-      streakRewardNc: streakRewardNc ?? this.streakRewardNc,
-      notificationHour: notificationHour ?? this.notificationHour,
-      notificationMinute: notificationMinute ?? this.notificationMinute,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'dailyNc': dailyNc,
-    'streakLength': streakLength,
-    'streakRewardNc': streakRewardNc,
-    'notificationHour': notificationHour,
-    'notificationMinute': notificationMinute,
-  };
-
-  static AttentionConfig fromJson(Map<String, dynamic> json) {
-    return AttentionConfig(
-      dailyNc: (json['dailyNc'] as num?)?.toInt() ?? 3,
-      streakLength: (json['streakLength'] as num?)?.toInt() ?? 7,
-      streakRewardNc: (json['streakRewardNc'] as num?)?.toInt() ?? 50,
-      notificationHour: (json['notificationHour'] as num?)?.toInt() ?? 20,
-      notificationMinute: (json['notificationMinute'] as num?)?.toInt() ?? 0,
-    );
-  }
-}
-
-/// Одна запись «Детектора транзакций» (атлет заполняет вечером, один раз в день).
-///
-/// Инвариант: [awesomenessCoins] + [dreamsCoins] + [nonsenseCoins] == 10.
-class AttentionEntry {
-  const AttentionEntry({
-    required this.awesomenessCoins,
-    required this.dreamsCoins,
-    required this.nonsenseCoins,
-    required this.dateIso,
-    required this.createdAtIso,
-    this.parentComment,
-  });
-
-  /// Монеты на «Крутость» — спорт, достижения, качественные усилия (0–10).
-  final int awesomenessCoins;
-
-  /// Монеты на «Мечты» — цели, планы, вдохновение (0–10).
-  final int dreamsCoins;
-
-  /// Монеты на «Фигню» — отвлечения, бесполезное время (0–10).
-  final int nonsenseCoins;
-
-  /// Дата записи (yyyy-mm-dd). Уникальна: один чекин в день.
-  final String dateIso;
-
-  /// Время создания записи (ISO 8601).
-  final String createdAtIso;
-
-  /// Комментарий родителя после просмотра записи.
-  final String? parentComment;
-
-  Map<String, dynamic> toJson() => {
-    'awesomenessCoins': awesomenessCoins,
-    'dreamsCoins': dreamsCoins,
-    'nonsenseCoins': nonsenseCoins,
-    'dateIso': dateIso,
-    'createdAtIso': createdAtIso,
-    'parentComment': parentComment,
-  };
-
-  static AttentionEntry fromJson(Map<String, dynamic> json) {
-    return AttentionEntry(
-      awesomenessCoins: (json['awesomenessCoins'] as num?)?.toInt() ?? 0,
-      dreamsCoins: (json['dreamsCoins'] as num?)?.toInt() ?? 0,
-      nonsenseCoins: (json['nonsenseCoins'] as num?)?.toInt() ?? 10,
-      dateIso: json['dateIso'] as String? ?? '',
-      createdAtIso: json['createdAtIso'] as String? ?? '',
-      parentComment: json['parentComment'] as String?,
-    );
-  }
-}

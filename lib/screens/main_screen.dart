@@ -30,7 +30,6 @@ import 'parent_dashboard_page.dart';
 import 'role_selection_page.dart';
 import 'athlete_neil_academy_page.dart';
 import 'regulator_neil_academy_page.dart';
-import 'exercises_tab.dart';
 
 /// Результат диалога «Стоимость контракта» (кроме отмены и числа МН).
 enum _ContractCostDialogResult { reject }
@@ -120,7 +119,6 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                       _buildAuditTab(context, theme, green, profile),
                       _buildMarketTab(context, theme, green, profile),
-                      ExercisesTab(profile: profile),
                       _buildProfileTab(context, theme, green, profile),
                     ],
                   ),
@@ -150,7 +148,6 @@ class _MainScreenState extends State<MainScreen> {
         .show_chart_outlined, // вкладка 1: у регулятора — график; у атлета — календарь
     Icons.fact_check_outlined, // Аудит — проверка
     Icons.store_outlined, // Рынок — магазин/торговля
-    Icons.psychology_outlined, // Практики — осознанность
     Icons.person_outline_rounded, // Профиль
   ];
 
@@ -164,7 +161,6 @@ class _MainScreenState extends State<MainScreen> {
       profile.isRegulator ? 'График' : 'Календарь',
       'Аудит',
       'Рынок',
-      'Практики',
       'Профиль',
     ];
     const iconSize = 28.0;
@@ -177,7 +173,7 @@ class _MainScreenState extends State<MainScreen> {
       color: activeColor,
       fontWeight: FontWeight.w600,
     );
-    return List.generate(6, (index) {
+    return List.generate(5, (index) {
       final isActive = selectedIndex == index;
       return Padding(
         padding: const EdgeInsets.only(top: 12),

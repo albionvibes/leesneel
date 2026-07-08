@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../companion_copy.dart';
 import 'athlete_neil_academy_intro_page.dart';
 import 'athlete_neil_academy_pro_page.dart';
-import 'neil_academy_attention_page.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/leesneel_background.dart';
 import '../widgets/leesneel_content_inset.dart';
@@ -133,16 +132,6 @@ class AthleteNeilAcademyPage extends StatelessWidget {
                   subtitle: '4 слайда',
                   onTap: () => _openProSlides(context),
                 ),
-                const SizedBox(height: 20),
-                _AcademySectionLabel(label: 'Практики'),
-                const SizedBox(height: 10),
-                _AcademyMenuCard(
-                  icon: Icons.psychology_outlined,
-                  iconColor: const Color(0xFFF59E0B),
-                  title: 'Монеты Внимания',
-                  subtitle: 'Крутость · Мечты · Фигня · 4 слайда',
-                  onTap: () => _openAttentionSlides(context),
-                ),
               ],
             ),
           ),
@@ -167,13 +156,6 @@ class AthleteNeilAcademyPage extends StatelessWidget {
     );
   }
 
-  void _openAttentionSlides(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NeilAcademyAttentionPage(companionId: companionId),
-      ),
-    );
-  }
 }
 
 class _AcademySectionLabel extends StatelessWidget {
