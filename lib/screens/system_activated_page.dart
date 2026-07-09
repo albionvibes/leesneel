@@ -135,7 +135,7 @@ class SystemActivatedPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '$_userName, Сейф активирован. Чтобы начать получать Nil Coins (NC), нам нужна цель. Заключим твой первый смарт-контракт?',
+                            '$_userName, Сейф активирован. Чтобы начать получать Nil Coins (NC), нам нужна цель. Выберем твою первую награду?',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: Colors.white,
                               height: 1.4,
