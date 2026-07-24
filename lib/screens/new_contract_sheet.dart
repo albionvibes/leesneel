@@ -9,13 +9,19 @@ import 'package:provider/provider.dart';
 import '../data/sports_icons.dart';
 import '../theme/leesneel_theme.dart';
 import '../models/contract_draft.dart';
+import '../models/safe_dashboard_data.dart';
 import '../models/user_profile.dart';
 import '../providers/user_provider.dart';
 import '../theme/leesneel_layout.dart';
 
 /// Модальное окно создания контракта (Регулятор) или запроса контракта (Атлет).
 /// Одна форма для двух ролей с разными заголовками и кнопкой.
-Future<ContractDraft?> showNewContractSheet(BuildContext context) {
+/// [editing] - если передан, форма открывается в режиме редактирования
+/// существующей награды (доступно только Регулятору).
+Future<ContractDraft?> showNewContractSheet(
+  BuildContext context, {
+  SmartContractGoal? editing,
+}) {
   final profile = context.read<UserProvider>().profile!;
   return showModalBottomSheet<ContractDraft>(
     context: context,
@@ -28,6 +34,7 @@ Future<ContractDraft?> showNewContractSheet(BuildContext context) {
       builder: (context, scrollController) => _NewContractSheet(
         profile: profile,
         scrollController: scrollController,
+        editing: editing,
       ),
     ),
   );
@@ -37,10 +44,12 @@ class _NewContractSheet extends StatefulWidget {
   const _NewContractSheet({
     required this.profile,
     required this.scrollController,
+    this.editing,
   });
 
   final UserProfile profile;
   final ScrollController scrollController;
+  final SmartContractGoal? editing;
 
   @override
   State<_NewContractSheet> createState() => _NewContractSheetState();
@@ -57,11 +66,22 @@ class _NewContractSheetState extends State<_NewContractSheet>
   late TabController _imageTabController;
 
   bool get _isRegulator => widget.profile.isRegulator;
+  bool get _isEditing => widget.editing != null;
 
   @override
   void initState() {
     super.initState();
     _imageTabController = TabController(length: 2, vsync: this);
+    final editing = widget.editing;
+    if (editing != null) {
+      _imagePath = editing.imagePath;
+      _selectedEmoji = editing.sportEmoji;
+      if (_imagePath != null && _imagePath!.isNotEmpty) {
+        _imageTabController.index = 0;
+      } else if (_selectedEmoji != null && _selectedEmoji!.isNotEmpty) {
+        _imageTabController.index = 1;
+      }
+    }
   }
 
   @override
@@ -70,11 +90,15 @@ class _NewContractSheetState extends State<_NewContractSheet>
     super.dispose();
   }
 
-  String get _title =>
-      _isRegulator ? 'Предложить награду' : 'Договориться о награде';
+  String get _title {
+    if (_isEditing) return 'Редактировать награду';
+    return _isRegulator ? 'Предложить награду' : 'Договориться о награде';
+  }
 
-  String get _submitButtonLabel =>
-      _isRegulator ? 'Добавить на рынок' : 'Отправить запрос';
+  String get _submitButtonLabel {
+    if (_isEditing) return 'Сохранить';
+    return _isRegulator ? 'Добавить на рынок' : 'Отправить запрос';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +150,12 @@ class _NewContractSheetState extends State<_NewContractSheet>
               child: FormBuilder(
                 key: _formKey,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
-                initialValue: {_costKey: ''},
+                initialValue: {
+                  _rewardNameKey: widget.editing?.title ?? '',
+                  _costKey: widget.editing != null
+                      ? widget.editing!.targetCoins.toString()
+                      : '',
+                },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
