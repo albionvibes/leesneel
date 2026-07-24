@@ -97,30 +97,6 @@ class SafeProvider with ChangeNotifier {
     return reward;
   }
 
-  /// Одобрить выставление контракта на рынок (регулятор): без списания МН.
-  Future<bool> approveMarketListingAt(int index) async {
-    final normalized = _reconcileDailyState(_data);
-    final list = normalized.smartContracts;
-    if (index < 0 || index >= list.length) return false;
-    final contract = list[index];
-    if (contract.approvedOnMarket) return true;
-    final next = [...list];
-    next[index] = SmartContractGoal(
-      title: contract.title,
-      currentCoins: contract.currentCoins,
-      targetCoins: contract.targetCoins,
-      iconDataName: contract.iconDataName,
-      imagePath: contract.imagePath,
-      sportEmoji: contract.sportEmoji,
-      approvedOnMarket: true,
-    );
-    _data = normalized.copyWith(smartContracts: next);
-    await _repository.save(_data);
-    notifyListeners();
-    _notifyMeaningfulAction();
-    return true;
-  }
-
   /// Атлет получает награду по одобренному контракту на Рынке: списание МН и снятие контракта с рынка.
   /// Возвращает итоговую стоимость (с учётом скидки PRO >= 80%) или null, если индекс
   /// неверен, контракт ещё не одобрен регулятором или не хватает баланса.
@@ -156,6 +132,37 @@ class SafeProvider with ChangeNotifier {
     if (index < 0 || index >= list.length) return false;
     final next = [...list]..removeAt(index);
     _data = normalized.copyWith(smartContracts: next, contractsCount: next.length);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return true;
+  }
+
+  /// Отредактировать уже добавленный на рынок контракт (название/цена/медиа),
+  /// сохраняя его текущий статус одобрения и накопленный прогресс.
+  /// Возвращает `true`, если контракт найден и обновлён.
+  Future<bool> updateSmartContractAt(
+    int index, {
+    required String title,
+    required int targetCoins,
+    String? imagePath,
+    String? sportEmoji,
+  }) async {
+    final normalized = _reconcileDailyState(_data);
+    final list = normalized.smartContracts;
+    if (index < 0 || index >= list.length) return false;
+    final contract = list[index];
+    final next = [...list];
+    next[index] = SmartContractGoal(
+      title: title,
+      currentCoins: contract.currentCoins,
+      targetCoins: targetCoins,
+      iconDataName: contract.iconDataName,
+      imagePath: imagePath,
+      sportEmoji: sportEmoji,
+      approvedOnMarket: contract.approvedOnMarket,
+    );
+    _data = normalized.copyWith(smartContracts: next);
     await _repository.save(_data);
     notifyListeners();
     _notifyMeaningfulAction();
@@ -742,11 +749,12 @@ class SafeProvider with ChangeNotifier {
 
   /// Состояние серии и PRO при смене календарного дня относительно последнего вклада.
   ///
-  /// Граница «дня» — локальная полночь (00:00): не сделал вклад в календарный
-  /// день D → в 00:00 D+1 списывается 1% PRO. При открытии приложения догоняем
-  /// все пропущенные дни с [lastApproved+1] по [today−1] (якорь
-  /// [lastTwoDayMissPenaltyAnchorDateIso] — последний учтённый пропущенный день).
-  /// Стрик сбрасывается после [daysSince] >= 3.
+  /// Граница «дня» — локальная полночь (00:00): не сделал плановый (по графику)
+  /// вклад в календарный день D → в 00:00 D+1 списывается 1% PRO за этот день.
+  /// Дни без единого запланированного вклада по графику не штрафуются. При
+  /// открытии приложения догоняем все пропущенные дни с [lastApproved+1] по
+  /// [today−1] (якорь [lastTwoDayMissPenaltyAnchorDateIso] — последний учтённый
+  /// день). Стрик сбрасывается после [daysSince] >= 3.
   static SafeDashboardData _reconcileDailyState(SafeDashboardData data) {
     final lastApproved = _parseIsoDate(data.lastApprovedContributionDateIso);
     if (lastApproved == null) return data;
@@ -770,9 +778,18 @@ class SafeProvider with ChangeNotifier {
           firstToApply = anchor.add(const Duration(days: 1));
         }
         if (!firstToApply.isAfter(lastMissedDayToPenalize)) {
-          final missedDaysCount =
-              _daysBetween(firstToApply, lastMissedDayToPenalize) + 1;
-          nextPro = (data.proPercent - missedDaysCount * 0.01).clamp(0.0, 1.0);
+          var scheduledMissedDaysCount = 0;
+          var cursor = firstToApply;
+          while (!cursor.isAfter(lastMissedDayToPenalize)) {
+            if (_hasScheduledEventOnDate(data.scheduleEvents, cursor)) {
+              scheduledMissedDaysCount++;
+            }
+            cursor = cursor.add(const Duration(days: 1));
+          }
+          if (scheduledMissedDaysCount > 0) {
+            nextPro = (data.proPercent - scheduledMissedDaysCount * 0.01)
+                .clamp(0.0, 1.0);
+          }
           nextPenaltyAnchor = _isoDate(lastMissedDayToPenalize);
         }
       }
@@ -899,6 +916,16 @@ class SafeProvider with ChangeNotifier {
     final m = dt.month.toString().padLeft(2, '0');
     final d = dt.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
+  }
+
+  /// Есть ли хотя бы один плановый вклад по графику в календарный день [date].
+  static bool _hasScheduledEventOnDate(
+    List<SafeScheduleEvent> events,
+    DateTime date,
+  ) {
+    final weekday = date.weekday;
+    final dayIndex = weekday == DateTime.sunday ? 6 : weekday - 1;
+    return events.any((e) => e.dayIndices.contains(dayIndex));
   }
 
   /// После 09:00: пересчёт за вчера, push и запись в историю пушей.

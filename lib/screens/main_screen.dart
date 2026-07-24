@@ -834,39 +834,39 @@ class _MainScreenState extends State<MainScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(
-                tooltip: 'Удалить контракт',
-                onPressed: () => _onRemoveContract(
-                  context,
-                  safe: safe,
-                  contractIndex: contractIndex,
-                  contractTitle: contract.title,
-                ),
-                icon: const Icon(Icons.close_rounded, size: 20),
-                color: Colors.white.withOpacity(0.8),
-                visualDensity: VisualDensity.compact,
-                splashRadius: 18,
-              ),
-              if (isRegulator && !contract.approvedOnMarket) ...[
-                const SizedBox(height: 6),
-                FilledButton(
-                  onPressed: () => _onApproveMarketListing(
-                    context,
-                    contractIndex: contractIndex,
-                    safe: safe,
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: green,
-                    foregroundColor: Colors.black,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isRegulator) ...[
+                    IconButton(
+                      tooltip: 'Редактировать награду',
+                      onPressed: () => _onEditContract(
+                        context,
+                        safe: safe,
+                        contractIndex: contractIndex,
+                        contract: contract,
+                      ),
+                      icon: const Icon(Icons.edit_rounded, size: 20),
+                      color: Colors.white.withOpacity(0.8),
+                      visualDensity: VisualDensity.compact,
+                      splashRadius: 18,
                     ),
+                  ],
+                  IconButton(
+                    tooltip: 'Удалить контракт',
+                    onPressed: () => _onRemoveContract(
+                      context,
+                      safe: safe,
+                      contractIndex: contractIndex,
+                      contractTitle: contract.title,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: Colors.white.withOpacity(0.8),
+                    visualDensity: VisualDensity.compact,
+                    splashRadius: 18,
                   ),
-                  child: const Text('Подтвердить'),
-                ),
-              ],
+                ],
+              ),
               if (isAthlete && contract.approvedOnMarket) ...[
                 const SizedBox(height: 6),
                 FilledButton(
@@ -885,6 +885,27 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                   ),
                   child: const Text('Получить награду'),
+                ),
+              ],
+              if (isRegulator && contract.approvedOnMarket) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: green.withOpacity(0.45)),
+                  ),
+                  child: Text(
+                    'Одобрено',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: green,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -907,9 +928,7 @@ class _MainScreenState extends State<MainScreen> {
       ...data.scheduleSlotProofPhotoPaths.keys,
     };
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
-    final approvedHistory = data.auditHistory
-        .where((entry) => entry.decision == AuditDecision.approved)
-        .toList();
+    final decidedHistory = data.auditHistory;
     final summaryHistory = data.dailySummaryHistory;
     final isRegulator = profile.isRegulator;
 
@@ -958,7 +977,7 @@ class _MainScreenState extends State<MainScreen> {
                 tabAlignment: TabAlignment.start,
                 tabs: [
                   Tab(text: 'Текущие ${pendingRows.length}'),
-                  Tab(text: 'История ${approvedHistory.length}'),
+                  Tab(text: 'История ${decidedHistory.length}'),
                   Tab(text: 'Отчёты ${summaryHistory.length}'),
                 ],
               ),
@@ -977,7 +996,7 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                   _buildAuditHistoryList(
                     theme: theme,
-                    rows: approvedHistory,
+                    rows: decidedHistory,
                     isRegulator: isRegulator,
                   ),
                   _buildDailySummaryHistoryList(
@@ -1080,7 +1099,7 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 8),
             Text(
               isRegulator
-                  ? 'Тут будут все подтверждённые вклады чемпиона.'
+                  ? 'Тут будут все проверенные вклады чемпиона - подтверждённые и отклонённые.'
                   : 'Попроси родителя настроить план - тогда сможешь делать вклады и получать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -1567,7 +1586,14 @@ class _MainScreenState extends State<MainScreen> {
     required ThemeData theme,
     required AuditHistoryEntry entry,
   }) {
-    final color = const Color(0xFF22C55E);
+    final isApproved = entry.decision == AuditDecision.approved;
+    final color = isApproved
+        ? const Color(0xFF22C55E)
+        : const Color(0xFFEF4444);
+    final pillBackground = isApproved
+        ? const Color(0xFF0F2B1A)
+        : const Color(0xFF2B1414);
+    final decidedLabel = isApproved ? 'Подтверждено' : 'Отклонено';
     return GlassCard(
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(14),
@@ -1594,7 +1620,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Подтверждено: ${_requestDateLabel(entry.decidedAtIso)}',
+                  '$decidedLabel: ${_requestDateLabel(entry.decidedAtIso)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: Colors.white.withOpacity(0.55),
                   ),
@@ -1616,12 +1642,12 @@ class _MainScreenState extends State<MainScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F2B1A),
+              color: pillBackground,
               borderRadius: BorderRadius.circular(99),
               border: Border.all(color: color.withOpacity(0.45)),
             ),
             child: Text(
-              'Выполнено',
+              isApproved ? 'Выполнено' : 'Отклонено',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: color,
                 fontWeight: FontWeight.w700,
@@ -1881,7 +1907,7 @@ class _MainScreenState extends State<MainScreen> {
           targetCoins: draft.costCoins,
           imagePath: draft.imagePath,
           sportEmoji: draft.sportEmoji,
-          approvedOnMarket: false,
+          approvedOnMarket: true,
         ),
       ];
       await safe.setSmartContracts(updated);
@@ -1907,22 +1933,6 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Future<void> _onApproveMarketListing(
-    BuildContext context, {
-    required int contractIndex,
-    required SafeProvider safe,
-  }) async {
-    final ok = await safe.approveMarketListingAt(contractIndex);
-    if (!context.mounted || !ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Контракт одобрен — атлет может получить награду.',
-        ),
-      ),
-    );
-  }
-
   Future<void> _onClaimMarketReward(
     BuildContext context, {
     required int contractIndex,
@@ -1932,12 +1942,35 @@ class _MainScreenState extends State<MainScreen> {
     if (!context.mounted) return;
     if (spent == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Монет Нила не хватает на эту награду.')),
+        const SnackBar(
+          content: Text('Недостаточно Монет Нила, Чемп! Надо бороться!'),
+        ),
       );
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Награда получена! Потрачено $spent МН.')),
+    );
+  }
+
+  Future<void> _onEditContract(
+    BuildContext context, {
+    required SafeProvider safe,
+    required int contractIndex,
+    required SmartContractGoal contract,
+  }) async {
+    final draft = await showNewContractSheet(context, editing: contract);
+    if (draft is! ContractDraft || !context.mounted) return;
+    final updated = await safe.updateSmartContractAt(
+      contractIndex,
+      title: draft.rewardName,
+      targetCoins: draft.costCoins,
+      imagePath: draft.imagePath,
+      sportEmoji: draft.sportEmoji,
+    );
+    if (!context.mounted || !updated) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Награда обновлена.')),
     );
   }
 

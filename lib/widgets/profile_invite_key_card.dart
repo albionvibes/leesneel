@@ -20,47 +20,51 @@ class ProfileInviteKeyLine extends StatelessWidget {
 
     final green = Theme.of(context).colorScheme.primary;
 
-    return GestureDetector(
-      onTap: () {
-        Clipboard.setData(ClipboardData(text: code));
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ключ скопирован'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      },
-      child: Text(
-        'ключ: $code',
-        style: TextStyle(
-          color: green.withOpacity(0.9),
-          fontFamily: 'monospace',
-          fontSize: 11,
-          letterSpacing: 0.6,
+    void copyCode() {
+      Clipboard.setData(ClipboardData(text: code));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ключ скопирован'),
+          behavior: SnackBarBehavior.floating,
         ),
-        textAlign: TextAlign.end,
+      );
+    }
+
+    return GestureDetector(
+      onTap: copyCode,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'ключ: $code',
+            style: TextStyle(
+              color: green.withOpacity(0.9),
+              fontFamily: 'monospace',
+              fontSize: 11,
+              letterSpacing: 0.6,
+            ),
+            textAlign: TextAlign.end,
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.copy_rounded,
+            size: 14,
+            color: green.withOpacity(0.9),
+          ),
+        ],
       ),
     );
   }
 }
 
 class ProfileInviteKeyLogic {
+  /// Ключ семьи, привязанный к текущему профилю — показывается всегда,
+  /// и создателю, и присоединившемуся, независимо от того, завершена ли
+  /// связка семьи (isComplete больше не проверяем — семья почти всегда
+  /// уже полная у активного пользователя, раньше это прятало ключ навсегда).
   static String? resolveCode(UserProfile profile, FamilyRecord? family) {
-    if (family == null || family.isComplete) return null;
-    if (!isCreator(profile, family)) return null;
-
     final fromProfile = profile.lastInviteCode?.trim();
     if (fromProfile != null && fromProfile.isNotEmpty) return fromProfile;
-    return family.storedInviteCode?.trim();
-  }
-
-  static bool isCreator(UserProfile profile, FamilyRecord family) {
-    if (profile.isRegulator && family.createdBy == InviteTargetRole.regulator) {
-      return true;
-    }
-    if (profile.isAthlete && family.createdBy == InviteTargetRole.athlete) {
-      return true;
-    }
-    return false;
+    return family?.storedInviteCode?.trim();
   }
 }
