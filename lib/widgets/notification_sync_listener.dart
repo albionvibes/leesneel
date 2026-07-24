@@ -97,8 +97,11 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
         '${(safe.data.proPercent * 100).round()}|${safe.data.athleteProThresholdNotifiedKeys.join(',')}';
     final marketGoalKey =
         '${safe.data.lastMarketGoalActionAtIso ?? ''}|${safe.data.lastMarketGoalReminderAnchorIso ?? ''}|${safe.data.balanceNc}';
+    final rewardClaimKey = safe.data.rewardClaimRequests
+        .map((r) => '${r.contractKey}\x1f${r.status.name}\x1f${r.requestedAtIso}\x1f${r.decidedAtIso ?? ''}')
+        .join(',');
     final syncKey =
-        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractRequestRejectedKey|$contractActivatedKey|$proKey|$marketGoalKey';
+        '${profile.role.name}|${profile.companionId}|$scheduleKey|$summaryKey|$activityKey|$silencePushKey|$auditKey|$approvalKey|$rejectionKey|$streakRiskKey|$overdueKey|$contractRequestKey|$contractRequestRejectedKey|$contractActivatedKey|$proKey|$marketGoalKey|$rewardClaimKey';
 
     if (syncKey == _lastSyncKey) return;
     _lastSyncKey = syncKey;
@@ -215,6 +218,16 @@ class _NotificationSyncListenerState extends State<NotificationSyncListener> {
       );
 
       await safe.catchUpMarketGoalReminderIfDue(
+        companionId: companionId,
+        isAthlete: profile.isAthlete,
+      );
+
+      await safe.catchUpNewRewardClaimPushIfDue(
+        companionId: companionId,
+        isRegulator: isRegulator,
+      );
+
+      await safe.catchUpRewardClaimDecisionPushIfDue(
         companionId: companionId,
         isAthlete: profile.isAthlete,
       );

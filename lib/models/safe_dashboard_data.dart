@@ -86,6 +86,7 @@ class SafeDashboardData {
     this.pendingDepositsCount = 0,
     this.smartContracts = const [],
     this.pendingContractRequests = const [],
+    this.rewardClaimRequests = const [],
     this.depositCategories = const [],
     this.scheduleEvents = const [],
     this.scheduleSlotPhotoUploadedKeys = const [],
@@ -104,6 +105,9 @@ class SafeDashboardData {
     this.athleteProThresholdNotifiedKeys = const [],
     this.lastMarketGoalActionAtIso,
     this.lastMarketGoalReminderAnchorIso,
+    this.regulatorRewardClaimNotifiedKeys = const [],
+    this.athleteRewardClaimApprovedNotifiedKeys = const [],
+    this.athleteRewardClaimRejectedNotifiedKeys = const [],
   }) : _scheduleSlotProofPhotoPaths = scheduleSlotProofPhotoPaths;
 
   /// Баланс в Монетах Нила (NC).
@@ -142,6 +146,10 @@ class SafeDashboardData {
 
   /// Запросы на создание контракта, отправленные атлетом регулятору.
   final List<ContractRequestItem> pendingContractRequests;
+
+  /// Заявки на получение уже одобренной награды с рынка (ждут решения Регулятора,
+  /// либо недавно решены и ждут доставки push - см. [SafeProvider]).
+  final List<RewardClaimRequest> rewardClaimRequests;
 
   /// Сохранённые категории и стоимость вкладов (для родителя и ребёнка).
   final List<DepositCategory> depositCategories;
@@ -203,6 +211,18 @@ class SafeDashboardData {
   /// уже отправлено «тихое напоминание».
   final String? lastMarketGoalReminderAnchorIso;
 
+  /// Ключи (requestedAtIso) заявок на получение награды, о которых регулятору
+  /// уже отправлен push «нужно решение».
+  final List<String> regulatorRewardClaimNotifiedKeys;
+
+  /// Ключи (decidedAtIso) одобренных заявок на получение награды, о которых
+  /// атлету уже отправлен push об успехе.
+  final List<String> athleteRewardClaimApprovedNotifiedKeys;
+
+  /// Ключи (decidedAtIso) отклонённых заявок на получение награды, о которых
+  /// атлету уже отправлен push.
+  final List<String> athleteRewardClaimRejectedNotifiedKeys;
+
   static const Object _unset = Object();
 
   SafeDashboardData copyWith({
@@ -217,6 +237,7 @@ class SafeDashboardData {
     int? pendingDepositsCount,
     List<SmartContractGoal>? smartContracts,
     List<ContractRequestItem>? pendingContractRequests,
+    List<RewardClaimRequest>? rewardClaimRequests,
     List<DepositCategory>? depositCategories,
     List<SafeScheduleEvent>? scheduleEvents,
     List<String>? scheduleSlotPhotoUploadedKeys,
@@ -235,6 +256,9 @@ class SafeDashboardData {
     List<String>? athleteProThresholdNotifiedKeys,
     Object? lastMarketGoalActionAtIso = _unset,
     Object? lastMarketGoalReminderAnchorIso = _unset,
+    List<String>? regulatorRewardClaimNotifiedKeys,
+    List<String>? athleteRewardClaimApprovedNotifiedKeys,
+    List<String>? athleteRewardClaimRejectedNotifiedKeys,
   }) {
     return SafeDashboardData(
       balanceNc: balanceNc ?? this.balanceNc,
@@ -260,6 +284,7 @@ class SafeDashboardData {
       smartContracts: smartContracts ?? this.smartContracts,
       pendingContractRequests:
           pendingContractRequests ?? this.pendingContractRequests,
+      rewardClaimRequests: rewardClaimRequests ?? this.rewardClaimRequests,
       depositCategories: depositCategories ?? this.depositCategories,
       scheduleEvents: scheduleEvents ?? this.scheduleEvents,
       scheduleSlotPhotoUploadedKeys:
@@ -304,6 +329,14 @@ class SafeDashboardData {
           identical(lastMarketGoalReminderAnchorIso, _unset)
           ? this.lastMarketGoalReminderAnchorIso
           : lastMarketGoalReminderAnchorIso as String?,
+      regulatorRewardClaimNotifiedKeys: regulatorRewardClaimNotifiedKeys ??
+          this.regulatorRewardClaimNotifiedKeys,
+      athleteRewardClaimApprovedNotifiedKeys:
+          athleteRewardClaimApprovedNotifiedKeys ??
+              this.athleteRewardClaimApprovedNotifiedKeys,
+      athleteRewardClaimRejectedNotifiedKeys:
+          athleteRewardClaimRejectedNotifiedKeys ??
+              this.athleteRewardClaimRejectedNotifiedKeys,
     );
   }
 
@@ -321,6 +354,7 @@ class SafeDashboardData {
     'pendingContractRequests': pendingContractRequests
         .map((e) => e.toJson())
         .toList(),
+    'rewardClaimRequests': rewardClaimRequests.map((e) => e.toJson()).toList(),
     'depositCategories': depositCategories.map((e) => e.toJson()).toList(),
     'scheduleEvents': scheduleEvents.map((e) => e.toJson()).toList(),
     'scheduleSlotPhotoUploadedKeys': scheduleSlotPhotoUploadedKeys,
@@ -343,12 +377,18 @@ class SafeDashboardData {
     'athleteProThresholdNotifiedKeys': athleteProThresholdNotifiedKeys,
     'lastMarketGoalActionAtIso': lastMarketGoalActionAtIso,
     'lastMarketGoalReminderAnchorIso': lastMarketGoalReminderAnchorIso,
+    'regulatorRewardClaimNotifiedKeys': regulatorRewardClaimNotifiedKeys,
+    'athleteRewardClaimApprovedNotifiedKeys':
+        athleteRewardClaimApprovedNotifiedKeys,
+    'athleteRewardClaimRejectedNotifiedKeys':
+        athleteRewardClaimRejectedNotifiedKeys,
   };
 
   static SafeDashboardData fromJson(Map<String, dynamic> json) {
     final list = json['smartContracts'] as List<dynamic>?;
     final pendingRequestList =
         json['pendingContractRequests'] as List<dynamic>?;
+    final rewardClaimList = json['rewardClaimRequests'] as List<dynamic>?;
     final catList = json['depositCategories'] as List<dynamic>?;
     final scheduleList = json['scheduleEvents'] as List<dynamic>?;
     final photoKeys = json['scheduleSlotPhotoUploadedKeys'] as List<dynamic>?;
@@ -392,6 +432,15 @@ class SafeDashboardData {
           ? pendingRequestList
                 .map(
                   (e) => ContractRequestItem.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : [],
+      rewardClaimRequests: rewardClaimList != null
+          ? rewardClaimList
+                .map(
+                  (e) => RewardClaimRequest.fromJson(
                     Map<String, dynamic>.from(e as Map),
                   ),
                 )
@@ -484,6 +533,21 @@ class SafeDashboardData {
           json['lastMarketGoalActionAtIso'] as String?,
       lastMarketGoalReminderAnchorIso:
           json['lastMarketGoalReminderAnchorIso'] as String?,
+      regulatorRewardClaimNotifiedKeys:
+          (json['regulatorRewardClaimNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteRewardClaimApprovedNotifiedKeys:
+          (json['athleteRewardClaimApprovedNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
+      athleteRewardClaimRejectedNotifiedKeys:
+          (json['athleteRewardClaimRejectedNotifiedKeys'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const [],
     );
   }
 
@@ -676,6 +740,62 @@ class ContractRequestItem {
       requestedAtIso: json['requestedAtIso'] as String? ?? '',
       status: status,
       rejectedAtIso: json['rejectedAtIso'] as String?,
+    );
+  }
+}
+
+enum RewardClaimStatus { pending, approved, rejected }
+
+/// Заявка атлета на получение уже одобренной награды с рынка. Списание баланса
+/// и удаление контракта с рынка происходят только после подтверждения
+/// Регулятора (см. [SafeProvider.confirmRewardClaim]) - не в момент запроса.
+class RewardClaimRequest {
+  const RewardClaimRequest({
+    required this.contractKey,
+    required this.contractTitle,
+    required this.requestedAtIso,
+    this.status = RewardClaimStatus.pending,
+    this.decidedAtIso,
+    this.spentCoins,
+  });
+
+  /// Стабильный ключ контракта (title+targetCoins+imagePath+sportEmoji) -
+  /// тот же формат, что и в [SafeProvider] для дедупликации push об активации.
+  final String contractKey;
+  final String contractTitle;
+  final String requestedAtIso;
+  final RewardClaimStatus status;
+  final String? decidedAtIso;
+
+  /// Фактически списанная сумма (заполняется только при approved).
+  final int? spentCoins;
+
+  bool get isPending => status == RewardClaimStatus.pending;
+  bool get isApproved => status == RewardClaimStatus.approved;
+  bool get isRejected => status == RewardClaimStatus.rejected;
+
+  Map<String, dynamic> toJson() => {
+    'contractKey': contractKey,
+    'contractTitle': contractTitle,
+    'requestedAtIso': requestedAtIso,
+    'status': status.name,
+    if (decidedAtIso != null) 'decidedAtIso': decidedAtIso,
+    if (spentCoins != null) 'spentCoins': spentCoins,
+  };
+
+  static RewardClaimRequest fromJson(Map<String, dynamic> json) {
+    final statusRaw = json['status'] as String?;
+    final status = RewardClaimStatus.values.firstWhere(
+      (s) => s.name == statusRaw,
+      orElse: () => RewardClaimStatus.pending,
+    );
+    return RewardClaimRequest(
+      contractKey: json['contractKey'] as String? ?? '',
+      contractTitle: json['contractTitle'] as String? ?? '',
+      requestedAtIso: json['requestedAtIso'] as String? ?? '',
+      status: status,
+      decidedAtIso: json['decidedAtIso'] as String?,
+      spentCoins: json['spentCoins'] as int?,
     );
   }
 }

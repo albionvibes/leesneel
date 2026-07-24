@@ -869,23 +869,43 @@ class _MainScreenState extends State<MainScreen> {
               ),
               if (isAthlete && contract.approvedOnMarket) ...[
                 const SizedBox(height: 6),
-                FilledButton(
-                  onPressed: () => _onClaimMarketReward(
-                    context,
-                    contractIndex: contractIndex,
-                    safe: safe,
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: green,
-                    foregroundColor: Colors.black,
-                    visualDensity: VisualDensity.compact,
+                if (safe.hasPendingRewardClaim(contract))
+                  Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                      horizontal: 10,
+                      vertical: 4,
                     ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.25),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: Colors.white.withOpacity(0.3)),
+                    ),
+                    child: Text(
+                      'Регулятор проверяет...',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withOpacity(0.75),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else
+                  FilledButton(
+                    onPressed: () => _onRequestRewardClaim(
+                      context,
+                      contractIndex: contractIndex,
+                      safe: safe,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: green,
+                      foregroundColor: Colors.black,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    child: const Text('Получить награду'),
                   ),
-                  child: const Text('Получить награду'),
-                ),
               ],
               if (isRegulator && contract.approvedOnMarket) ...[
                 const SizedBox(height: 6),
@@ -928,6 +948,9 @@ class _MainScreenState extends State<MainScreen> {
       ...data.scheduleSlotProofPhotoPaths.keys,
     };
     final pendingRows = _buildPendingAuditRows(data, uploadedSet);
+    final pendingClaims = data.rewardClaimRequests
+        .where((r) => r.isPending)
+        .toList();
     final decidedHistory = data.auditHistory;
     final summaryHistory = data.dailySummaryHistory;
     final isRegulator = profile.isRegulator;
@@ -976,7 +999,10 @@ class _MainScreenState extends State<MainScreen> {
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 tabs: [
-                  Tab(text: 'Текущие ${pendingRows.length}'),
+                  Tab(
+                    text:
+                        'Текущие ${pendingRows.length + pendingClaims.length}',
+                  ),
                   Tab(text: 'История ${decidedHistory.length}'),
                   Tab(text: 'Отчёты ${summaryHistory.length}'),
                 ],
@@ -991,6 +1017,7 @@ class _MainScreenState extends State<MainScreen> {
                     theme: theme,
                     green: green,
                     pendingRows: pendingRows,
+                    pendingClaims: pendingClaims,
                     isRegulator: isRegulator,
                     safe: safe,
                   ),
@@ -1018,10 +1045,11 @@ class _MainScreenState extends State<MainScreen> {
     required ThemeData theme,
     required Color green,
     required List<({SafeScheduleEvent event, int dayIndex})> pendingRows,
+    required List<RewardClaimRequest> pendingClaims,
     required bool isRegulator,
     required SafeProvider safe,
   }) {
-    if (pendingRows.isEmpty) {
+    if (pendingRows.isEmpty && pendingClaims.isEmpty) {
       return GlassCard(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
         child: Column(
@@ -1044,7 +1072,7 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 8),
             Text(
               isRegulator
-                  ? 'Когда чемпион пришлёт фото - оно появится тут.'
+                  ? 'Когда чемпион пришлёт фото или заявку на награду - они появятся тут.'
                   : 'Попроси родителя настроить план - тогда сможешь делать вклады и получать Монеты Нила.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -1056,18 +1084,32 @@ class _MainScreenState extends State<MainScreen> {
         ),
       );
     }
+    final itemCount = pendingClaims.length + pendingRows.length;
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: pendingRows.length,
+      itemCount: itemCount,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, i) => _buildAuditCard(
-        context: context,
-        theme: theme,
-        green: green,
-        row: pendingRows[i],
-        isRegulator: isRegulator,
-        safe: safe,
-      ),
+      itemBuilder: (context, i) {
+        if (i < pendingClaims.length) {
+          return _buildRewardClaimCard(
+            context: context,
+            theme: theme,
+            green: green,
+            request: pendingClaims[i],
+            isRegulator: isRegulator,
+            safe: safe,
+          );
+        }
+        final row = pendingRows[i - pendingClaims.length];
+        return _buildAuditCard(
+          context: context,
+          theme: theme,
+          green: green,
+          row: row,
+          isRegulator: isRegulator,
+          safe: safe,
+        );
+      },
     );
   }
 
@@ -1507,6 +1549,98 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Widget _buildRewardClaimCard({
+    required BuildContext context,
+    required ThemeData theme,
+    required Color green,
+    required RewardClaimRequest request,
+    required bool isRegulator,
+    required SafeProvider safe,
+  }) {
+    return GlassCard(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.contractTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Запрошено: ${_requestDateLabel(request.requestedAtIso)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withOpacity(0.65),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3A2F18),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFFFBBF24).withOpacity(0.5),
+                    ),
+                  ),
+                  child: Text(
+                    'Заявка на награду',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFFFBBF24),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isRegulator) ...[
+            const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _auditActionIcon(
+                  icon: Icons.check_rounded,
+                  background: green.withOpacity(0.2),
+                  iconColor: green,
+                  borderColor: green.withOpacity(0.45),
+                  onTap: () => _onConfirmRewardClaim(
+                    context,
+                    safe: safe,
+                    request: request,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _auditActionIcon(
+                  icon: Icons.close_rounded,
+                  background: const Color(0xFF7F1D1D).withOpacity(0.38),
+                  iconColor: const Color(0xFFF87171),
+                  borderColor: const Color(0xFFF87171).withOpacity(0.45),
+                  onTap: () => _onRejectRewardClaim(
+                    context,
+                    safe: safe,
+                    request: request,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   void _showScheduleAuditProofPhoto(BuildContext context, String path) {
     final file = File(path);
     if (!file.existsSync()) {
@@ -1933,14 +2067,14 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Future<void> _onClaimMarketReward(
+  Future<void> _onRequestRewardClaim(
     BuildContext context, {
     required int contractIndex,
     required SafeProvider safe,
   }) async {
-    final spent = await safe.claimMarketContractAt(contractIndex);
+    final ok = await safe.requestRewardClaim(contractIndex);
     if (!context.mounted) return;
-    if (spent == null) {
+    if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Недостаточно Монет Нила, Чемп! Надо бороться!'),
@@ -1949,7 +2083,85 @@ class _MainScreenState extends State<MainScreen> {
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Награда получена! Потрачено $spent МН.')),
+      const SnackBar(
+        content: Text(
+          'Запрос на получение награды отправлен родителю, жди подтверждения!',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onConfirmRewardClaim(
+    BuildContext context, {
+    required SafeProvider safe,
+    required RewardClaimRequest request,
+  }) async {
+    final result = await safe.confirmRewardClaim(
+      contractKey: request.contractKey,
+    );
+    if (!context.mounted) return;
+    switch (result.outcome) {
+      case RewardClaimConfirmOutcome.approved:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Награда «${request.contractTitle}» выдана. Потрачено ${result.spent} МН.',
+            ),
+          ),
+        );
+        break;
+      case RewardClaimConfirmOutcome.insufficientFunds:
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF0D1016),
+            title: Text(
+              'Не хватает Монет Нила',
+              style: Theme.of(
+                dialogContext,
+              ).textTheme.titleLarge?.copyWith(color: Colors.white),
+            ),
+            content: Text(
+              'У атлета уже не хватает баланса на «${request.contractTitle}» - '
+              'он потратил Монеты Нила на что-то ещё с момента запроса. '
+              'Подтверждение заблокировано, заявка осталась в очереди - '
+              'попробуй снова, когда баланс восстановится.',
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withOpacity(0.8),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Понятно'),
+              ),
+            ],
+          ),
+        );
+        break;
+      case RewardClaimConfirmOutcome.notFound:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Награда уже недоступна - заявка устарела.'),
+          ),
+        );
+        break;
+    }
+  }
+
+  Future<void> _onRejectRewardClaim(
+    BuildContext context, {
+    required SafeProvider safe,
+    required RewardClaimRequest request,
+  }) async {
+    final ok = await safe.rejectRewardClaim(contractKey: request.contractKey);
+    if (!context.mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Заявка на «${request.contractTitle}» отклонена, награда осталась на рынке.',
+        ),
+      ),
     );
   }
 
