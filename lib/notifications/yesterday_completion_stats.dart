@@ -46,7 +46,8 @@ class YesterdayCompletionStats {
     );
   }
 
-  /// Выполнен = подтверждён регулятором или отправлен на аудит в [onDate].
+  /// Выполнен = подтверждён регулятором (по дате решения или дате отправки)
+  /// либо ещё ожидает решения (отправлен на аудит, но не отклонён).
   static bool _isSlotCompletedForDate(
     SafeDashboardData data, {
     required String slotBaseKey,
@@ -54,11 +55,10 @@ class YesterdayCompletionStats {
   }) {
     for (final entry in data.auditHistory) {
       if (!_entryMatchesSlotKey(entry, slotBaseKey)) continue;
+      if (entry.decision != AuditDecision.approved) continue;
 
       final decided = _localDateFromIso(entry.decidedAtIso);
-      if (entry.decision == AuditDecision.approved && decided == onDate) {
-        return true;
-      }
+      if (decided == onDate) return true;
 
       final submitted = _localDateFromIso(entry.submittedAtIso);
       if (submitted == onDate) return true;
