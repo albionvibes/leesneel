@@ -84,3 +84,21 @@ abstract final class ContractRequestRejectedNotificationIds {
   static const int testNotificationId = 9986;
 }
 
+/// Чемпион запросил получение награды (баланс хватает) — push регулятору.
+abstract final class RewardClaimRequestNotificationIds {
+  static const int notificationId = 20013;
+  static const int testNotificationId = 9985;
+}
+
+/// Регулятор подтвердил получение награды — push чемпиону.
+abstract final class RewardClaimApprovedNotificationIds {
+  static const int notificationId = 20014;
+  static const int testNotificationId = 9984;
+}
+
+/// Регулятор отклонил заявку на получение награды — push чемпиону.
+abstract final class RewardClaimRejectedNotificationIds {
+  static const int notificationId = 20015;
+  static const int testNotificationId = 9983;
+}
+

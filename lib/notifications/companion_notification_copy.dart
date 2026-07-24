@@ -224,4 +224,32 @@ class CompanionNotificationCopy {
         'Проверь рынок и следующий шаг к награде. — Нил';
   }
 
+  /// Чемпион запросил получение награды — push регулятору (сценарий 14).
+  static String rewardClaimRequestBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Чемпион готов забрать награду - загляни в Проверку! 👁️ — Нилли';
+    }
+    return 'Чемп хочет получить награду - подтверди в Проверке! 👁️ — Нил';
+  }
+
+  /// Регулятор подтвердил получение награды — push чемпиону (сценарий 15).
+  static String rewardClaimApprovedBody({
+    required String companionId,
+    required int spentCoins,
+  }) {
+    if (companionId == 'nilli') {
+      return 'Награда твоя! 🎉 Потрачено $spentCoins монет. — Нилли';
+    }
+    return 'Родитель подтвердил! Награда у тебя 🎉 '
+        'Потрачено $spentCoins МН. — Нил';
+  }
+
+  /// Регулятор отклонил заявку на получение награды — push чемпиону (сценарий 16).
+  static String rewardClaimRejectedBody({required String companionId}) {
+    if (companionId == 'nilli') {
+      return 'Родитель пока не подтвердил награду. Уточни у него почему! — Нилли';
+    }
+    return 'Родитель пока не подтвердил получение награды. '
+        'Уточни у него почему! — Нил';
+  }
 }

@@ -11,6 +11,9 @@ import '../notifications/contribution_rejected_scheduler.dart';
 import '../notifications/new_audit_reminder_scheduler.dart';
 import '../notifications/market_goal_reminder_scheduler.dart';
 import '../notifications/pro_threshold_scheduler.dart';
+import '../notifications/reward_claim_approved_scheduler.dart';
+import '../notifications/reward_claim_rejected_scheduler.dart';
+import '../notifications/reward_claim_request_scheduler.dart';
 import '../notifications/schedule_reminder_scheduler.dart';
 import '../notifications/streak_risk_scheduler.dart';
 import '../notifications/silence_reactivation_scheduler.dart';
@@ -434,6 +437,89 @@ Future<void> showDevToolsSheet(BuildContext context) async {
                     ),
                   ),
                   child: const Text('Тест push: контракт активирован (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await RewardClaimRequestScheduler.scheduleTestRewardClaimRequest(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «заявка на награду» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFDE68A),
+                    side: BorderSide(
+                      color: const Color(0xFFFDE68A).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: заявка на награду (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await RewardClaimApprovedScheduler.scheduleTestApproved(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «награда получена» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF86EFAC),
+                    side: BorderSide(
+                      color: const Color(0xFF86EFAC).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text('Тест push: награда получена (5 сек)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    final companionId =
+                        user.profile?.companionId ?? 'neil';
+                    await RewardClaimRejectedScheduler.scheduleTestRejected(
+                      companionId: companionId,
+                    );
+                    if (sheetContext.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Тест «заявка на награду отклонена» через ~5 сек.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFCA5A5),
+                    side: BorderSide(
+                      color: const Color(0xFFFCA5A5).withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Text(
+                    'Тест push: заявка на награду отклонена (5 сек)',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(

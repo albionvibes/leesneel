@@ -20,9 +20,25 @@ import '../notifications/daily_summary_scheduler.dart';
 import '../notifications/new_audit_reminder_scheduler.dart';
 import '../notifications/market_goal_reminder_scheduler.dart';
 import '../notifications/pro_threshold_scheduler.dart';
+import '../notifications/reward_claim_approved_scheduler.dart';
+import '../notifications/reward_claim_rejected_scheduler.dart';
+import '../notifications/reward_claim_request_scheduler.dart';
 import '../notifications/streak_risk_scheduler.dart';
 import '../notifications/yesterday_completion_stats.dart';
 import '../repositories/safe_repository.dart';
+
+/// Результат попытки Регулятора подтвердить заявку на получение награды.
+enum RewardClaimConfirmOutcome {
+  /// Подтверждено: баланс списан, контракт снят с рынка.
+  approved,
+
+  /// Заблокировано: баланс атлета упал ниже цены с момента заявки.
+  /// Заявка остаётся pending - можно попробовать подтвердить снова позже.
+  insufficientFunds,
+
+  /// Заявка или контракт не найдены (например контракт уже удалён).
+  notFound,
+}
 
 /// Данные вкладки «Сейф». Загружаются при старте; обновляются при действиях пользователя.
 class SafeProvider with ChangeNotifier {
@@ -97,31 +113,132 @@ class SafeProvider with ChangeNotifier {
     return reward;
   }
 
-  /// Атлет получает награду по одобренному контракту на Рынке: списание МН и снятие контракта с рынка.
-  /// Возвращает итоговую стоимость (с учётом скидки PRO >= 80%) или null, если индекс
-  /// неверен, контракт ещё не одобрен регулятором или не хватает баланса.
-  Future<int?> claimMarketContractAt(int index) async {
+  /// Атлет: запросить получение уже одобренной награды с рынка. Баланс НЕ
+  /// списывается и контракт НЕ убирается с рынка сразу - это происходит
+  /// только после подтверждения Регулятора (см. [confirmRewardClaim]).
+  /// Возвращает `false`, если контракт не найден/не одобрен, или баланса не
+  /// хватает уже сейчас (в этом случае заявка не создаётся вовсе - действует
+  /// прежнее сообщение о нехватке Монет Нила). Повторный вызов для уже
+  /// запрошенной награды не создаёт дубликат заявки.
+  Future<bool> requestRewardClaim(int index) async {
     final normalized = _reconcileDailyState(_data);
     final list = normalized.smartContracts;
-    if (index < 0 || index >= list.length) return null;
+    if (index < 0 || index >= list.length) return false;
     final contract = list[index];
-    if (!contract.approvedOnMarket) return null;
-    final discounted = effectiveMarketCost(
-      contract.targetCoins,
-      data: normalized,
+    if (!contract.approvedOnMarket) return false;
+    final cost = effectiveMarketCost(contract.targetCoins, data: normalized);
+    if (normalized.balanceNc < cost) return false;
+
+    final key = _activeContractKey(contract);
+    final alreadyPending = normalized.rewardClaimRequests.any(
+      (r) => r.isPending && r.contractKey == key,
     );
-    if (normalized.balanceNc < discounted) return null;
-    final next = [...list]..removeAt(index);
+    if (alreadyPending) return true;
+
+    final request = RewardClaimRequest(
+      contractKey: key,
+      contractTitle: contract.title,
+      requestedAtIso: DateTime.now().toIso8601String(),
+    );
     _data = normalized.copyWith(
-      balanceNc: normalized.balanceNc - discounted,
-      smartContracts: next,
-      contractsCount: next.length,
+      rewardClaimRequests: [...normalized.rewardClaimRequests, request],
       lastMarketGoalActionAtIso: DateTime.now().toIso8601String(),
     );
     await _repository.save(_data);
     notifyListeners();
     _notifyMeaningfulAction();
-    return discounted;
+    return true;
+  }
+
+  /// Есть ли уже заявка на получение этой награды, ожидающая решения Регулятора.
+  bool hasPendingRewardClaim(SmartContractGoal contract) {
+    final key = _activeContractKey(contract);
+    return _data.rewardClaimRequests.any(
+      (r) => r.isPending && r.contractKey == key,
+    );
+  }
+
+  /// Регулятор: подтвердить заявку на получение награды. Списание баланса и
+  /// снятие контракта с рынка происходят именно в этот момент, не раньше.
+  /// Если баланс атлета упал ниже актуальной цены с момента заявки (успел
+  /// потратить монеты на что-то другое) - подтверждение блокируется
+  /// ([RewardClaimConfirmOutcome.insufficientFunds]), заявка остаётся pending
+  /// для повторной попытки, когда баланс восстановится.
+  Future<({RewardClaimConfirmOutcome outcome, int? spent})> confirmRewardClaim({
+    required String contractKey,
+  }) async {
+    final normalized = _reconcileDailyState(_data);
+    final requests = normalized.rewardClaimRequests;
+    final requestIndex = requests.indexWhere(
+      (r) => r.isPending && r.contractKey == contractKey,
+    );
+    if (requestIndex < 0) {
+      return (outcome: RewardClaimConfirmOutcome.notFound, spent: null);
+    }
+
+    final contracts = normalized.smartContracts;
+    final contractIndex = contracts.indexWhere(
+      (c) => _activeContractKey(c) == contractKey,
+    );
+    if (contractIndex < 0) {
+      return (outcome: RewardClaimConfirmOutcome.notFound, spent: null);
+    }
+
+    final contract = contracts[contractIndex];
+    final cost = effectiveMarketCost(contract.targetCoins, data: normalized);
+    if (normalized.balanceNc < cost) {
+      return (outcome: RewardClaimConfirmOutcome.insufficientFunds, spent: null);
+    }
+
+    final nextContracts = [...contracts]..removeAt(contractIndex);
+    final pendingRequest = requests[requestIndex];
+    final nextRequests = [...requests];
+    nextRequests[requestIndex] = RewardClaimRequest(
+      contractKey: pendingRequest.contractKey,
+      contractTitle: pendingRequest.contractTitle,
+      requestedAtIso: pendingRequest.requestedAtIso,
+      status: RewardClaimStatus.approved,
+      decidedAtIso: DateTime.now().toIso8601String(),
+      spentCoins: cost,
+    );
+
+    _data = normalized.copyWith(
+      balanceNc: normalized.balanceNc - cost,
+      smartContracts: nextContracts,
+      contractsCount: nextContracts.length,
+      rewardClaimRequests: nextRequests,
+    );
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return (outcome: RewardClaimConfirmOutcome.approved, spent: cost);
+  }
+
+  /// Регулятор: отклонить заявку на получение награды. Ничего не списывается,
+  /// контракт остаётся на рынке - атлет может запросить снова в любой момент.
+  Future<bool> rejectRewardClaim({required String contractKey}) async {
+    final normalized = _reconcileDailyState(_data);
+    final requests = normalized.rewardClaimRequests;
+    final requestIndex = requests.indexWhere(
+      (r) => r.isPending && r.contractKey == contractKey,
+    );
+    if (requestIndex < 0) return false;
+
+    final pendingRequest = requests[requestIndex];
+    final nextRequests = [...requests];
+    nextRequests[requestIndex] = RewardClaimRequest(
+      contractKey: pendingRequest.contractKey,
+      contractTitle: pendingRequest.contractTitle,
+      requestedAtIso: pendingRequest.requestedAtIso,
+      status: RewardClaimStatus.rejected,
+      decidedAtIso: DateTime.now().toIso8601String(),
+    );
+
+    _data = normalized.copyWith(rewardClaimRequests: nextRequests);
+    await _repository.save(_data);
+    notifyListeners();
+    _notifyMeaningfulAction();
+    return true;
   }
 
   /// Удалить контракт с рынка без покупки (доступно атлету и регулятору).
@@ -1271,6 +1388,108 @@ class SafeProvider with ChangeNotifier {
   static String _activeContractKey(SmartContractGoal contract) {
     return '${contract.title.trim()}\x1f${contract.targetCoins}\x1f'
         '${contract.imagePath ?? ''}\x1f${contract.sportEmoji ?? ''}';
+  }
+
+  /// Регулятор: push при появлении новой заявки на получение награды.
+  /// Дедупликация по [RewardClaimRequest.requestedAtIso] среди pending заявок.
+  Future<void> catchUpNewRewardClaimPushIfDue({
+    required String companionId,
+    required bool isRegulator,
+  }) async {
+    if (!isRegulator) return;
+
+    final pendingKeys = _data.rewardClaimRequests
+        .where((r) => r.isPending)
+        .map((r) => r.requestedAtIso)
+        .where((iso) => iso.isNotEmpty)
+        .toSet();
+    final notified = _data.regulatorRewardClaimNotifiedKeys.toSet();
+    final newKeys = pendingKeys.difference(notified);
+
+    if (newKeys.isEmpty) {
+      if (notified.length != pendingKeys.length ||
+          !notified.containsAll(pendingKeys)) {
+        _data = _data.copyWith(
+          regulatorRewardClaimNotifiedKeys: pendingKeys.toList(),
+        );
+        await _repository.save(_data);
+      }
+      return;
+    }
+
+    await RewardClaimRequestScheduler.showNow(companionId: companionId);
+
+    _data = _data.copyWith(
+      regulatorRewardClaimNotifiedKeys: pendingKeys.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
+  }
+
+  /// Чемпион: push при решении Регулятора по заявке на получение награды
+  /// (approved/rejected). Дедупликация по [RewardClaimRequest.decidedAtIso].
+  /// После доставки push решённые заявки убираются из списка, чтобы не копились
+  /// бесконечно (в отличие от [auditHistory], который хранится как архив).
+  Future<void> catchUpRewardClaimDecisionPushIfDue({
+    required String companionId,
+    required bool isAthlete,
+  }) async {
+    if (!isAthlete) return;
+
+    final approvedEntries = _data.rewardClaimRequests
+        .where((r) => r.isApproved)
+        .toList();
+    final rejectedEntries = _data.rewardClaimRequests
+        .where((r) => r.isRejected)
+        .toList();
+
+    final approvedKeys = approvedEntries
+        .map((e) => e.decidedAtIso ?? '')
+        .where((k) => k.isNotEmpty)
+        .toSet();
+    final rejectedKeys = rejectedEntries
+        .map((e) => e.decidedAtIso ?? '')
+        .where((k) => k.isNotEmpty)
+        .toSet();
+
+    final notifiedApproved = _data.athleteRewardClaimApprovedNotifiedKeys.toSet();
+    final notifiedRejected = _data.athleteRewardClaimRejectedNotifiedKeys.toSet();
+
+    final newApproved = approvedKeys.difference(notifiedApproved);
+    final newRejected = rejectedKeys.difference(notifiedRejected);
+
+    if (newApproved.isEmpty && newRejected.isEmpty) return;
+
+    if (newApproved.isNotEmpty) {
+      final latest = approvedEntries.lastWhere(
+        (e) => newApproved.contains(e.decidedAtIso),
+      );
+      await RewardClaimApprovedScheduler.showNow(
+        companionId: companionId,
+        spentCoins: latest.spentCoins ?? 0,
+      );
+    }
+    if (newRejected.isNotEmpty) {
+      await RewardClaimRejectedScheduler.showNow(companionId: companionId);
+    }
+
+    final nextNotifiedApproved = notifiedApproved.union(newApproved);
+    final nextNotifiedRejected = notifiedRejected.union(newRejected);
+    final remaining = _data.rewardClaimRequests.where((r) {
+      if (r.isPending) return true;
+      final key = r.decidedAtIso ?? '';
+      if (r.isApproved) return !nextNotifiedApproved.contains(key);
+      if (r.isRejected) return !nextNotifiedRejected.contains(key);
+      return true;
+    }).toList();
+
+    _data = _data.copyWith(
+      rewardClaimRequests: remaining,
+      athleteRewardClaimApprovedNotifiedKeys: nextNotifiedApproved.toList(),
+      athleteRewardClaimRejectedNotifiedKeys: nextNotifiedRejected.toList(),
+    );
+    await _repository.save(_data);
+    notifyListeners();
   }
 
   /// Чемпион: milestone-push при переходе через порог PRO (80% / 90%).

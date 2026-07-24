@@ -123,8 +123,16 @@ abstract final class NotificationDeepLink {
         id == ContractActivatedNotificationIds.notificationId ||
         id == ContractActivatedNotificationIds.testNotificationId ||
         id == MarketGoalReminderNotificationIds.notificationId ||
-        id == MarketGoalReminderNotificationIds.testNotificationId) {
+        id == MarketGoalReminderNotificationIds.testNotificationId ||
+        id == RewardClaimApprovedNotificationIds.notificationId ||
+        id == RewardClaimApprovedNotificationIds.testNotificationId ||
+        id == RewardClaimRejectedNotificationIds.notificationId ||
+        id == RewardClaimRejectedNotificationIds.testNotificationId) {
       return const NotificationNavigationTarget(tabIndex: 3);
+    }
+    if (id == RewardClaimRequestNotificationIds.notificationId ||
+        id == RewardClaimRequestNotificationIds.testNotificationId) {
+      return const NotificationNavigationTarget(tabIndex: 2);
     }
     if (id == ProThresholdNotificationIds.notificationId ||
         id == ProThresholdNotificationIds.testNotificationId) {
