@@ -230,7 +230,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
             _buildTilesGrid(context, theme, data),
             const SizedBox(height: 24),
           ],
-          _buildSmartContractSection(context, theme, data),
+          _buildSmartContractSection(context, theme, data, widget.isRegulator),
         ],
       ),
     );
@@ -839,6 +839,7 @@ class _SafeTabContentState extends State<SafeTabContent> {
     BuildContext context,
     ThemeData theme,
     SafeDashboardData data,
+    bool isRegulator,
   ) {
     if (data.smartContracts.isEmpty) {
       // Пустое состояние: призыв создать первый смарт-контракт
@@ -882,7 +883,9 @@ class _SafeTabContentState extends State<SafeTabContent> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Придумай первую награду для чемпиона - то, что он получит за вклады.',
+              isRegulator
+                  ? 'Придумай первую награду для чемпиона - то, что он получит за вклады.'
+                  : 'Выбери награду, ради которой ты готов вкладывать свои спортивные усилия и получать Монеты Нила.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: Colors.white.withOpacity(0.7),
                 height: 1.35,
@@ -1204,25 +1207,48 @@ class _SafeTabContentState extends State<SafeTabContent> {
                 ),
                 if (dashboard.proPercent >= 0.8) ...[
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withOpacity(0.22),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: accent.withOpacity(0.35)),
-                    ),
-                    child: Text(
-                      dashboard.proPercent >= 0.9
-                          ? 'Бонус к вкладу +25%'
-                          : 'Скидка на рынке 25%',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withOpacity(0.92),
-                        fontWeight: FontWeight.w600,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withOpacity(0.22),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: accent.withOpacity(0.35)),
+                        ),
+                        child: Text(
+                          'Скидка на рынке 25%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.white.withOpacity(0.92),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (dashboard.proPercent >= 0.9)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withOpacity(0.22),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: accent.withOpacity(0.35)),
+                          ),
+                          child: Text(
+                            'Бонус к вкладу +25%',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.white.withOpacity(0.92),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ],
